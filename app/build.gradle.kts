@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.api.tasks.testing.Test
 
 plugins {
   alias(libs.plugins.android.application)
@@ -110,15 +111,19 @@ android {
       isReturnDefaultValues = true
       // Robolectric downloads its android-all jars at test runtime; the
       // default Maven host rate-limits shared CI IPs with HTTP 429.
-      all {
-        systemProperty("robolectric.dependency.repo.url", "https://repo1.maven.org/maven2/")
-      }
+      // Configured below via tasks.withType<Test>().
     }
   }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// Robolectric fetches android-all jars at test runtime; point it at the
+// alternate Maven Central host to avoid 429s from repo.maven.apache.org.
+tasks.withType<Test>().configureEach {
+  systemProperty("robolectric.dependency.repo.url", "https://repo1.maven.org/maven2/")
 }
 
 // Fail loudly only when a release APK/AAB is actually packaged without a real
