@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -20,6 +21,7 @@ import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +37,10 @@ import com.llamatik.core.platform.LlamaBridge
 import com.llamatik.core.platform.MultimodalBridge
 import com.llamatik.core.platform.StableDiffusionBridge
 import com.llamatik.core.platform.WhisperBridge
+import com.llamatik.host.EmbeddedServer
+import com.llamatik.host.HostConfig
+import com.llamatik.host.HostDeviceStore
+import com.llamatik.host.StoredDevice
 import com.llamatik.sdk.framework.Agent
 import com.llamatik.sdk.framework.AgentStreamChunk
 import com.llamatik.sdk.rag.VectorStoreData
@@ -63,7 +69,7 @@ fun LlamatikStudioScreen() {
     var output by remember { mutableStateOf("") }
     var imageBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision", "Embeddings", "Video", "Voice", "Agent", "RAG")
+    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision", "Embeddings", "Video", "Voice", "Agent", "RAG", "Share Device")
     val context = LocalContext.current
 
     Column(
@@ -259,6 +265,8 @@ fun LlamatikStudioScreen() {
                     status = "Done"
                 }
             }
+
+            9 -> ShareDevicePanel()
         }
 
         Spacer(Modifier.height(16.dp))
@@ -363,6 +371,38 @@ private fun RagPanel(status: String, onRun: (String, String, String, String) -> 
     Spacer(Modifier.height(8.dp))
     PathField("Question", question) { question = it }
     Button(onClick = { onRun(embedPath, genPath, docs, question) }, enabled = status != "Indexing documents…") { Text("Answer from documents") }
+}
+
+@Composable
+private fun ShareDevicePanel() {
+    val store = remember {
+        object : HostDeviceStore {
+            private var devices: List<StoredDevice> = emptyList()
+            override fun load(): List<StoredDevice> = devices
+            override fun save(devices: List<StoredDevice>) { this.devices = devices }
+        }
+    }
+    val server = remember { EmbeddedServer(store) { false } }
+    val state by server.state.collectAsState()
+    val pending by server.pendingRequests.collectAsState()
+    val devices by server.devices.collectAsState()
+
+    Text("Share this device's loaded models over the local network", style = MaterialTheme.typography.bodyMedium)
+    Spacer(Modifier.height(8.dp))
+    Row {
+        Button(onClick = { server.start(HostConfig()) }) { Text("Start server") }
+        Spacer(Modifier.width(8.dp))
+        Button(onClick = { server.stop() }) { Text("Stop") }
+    }
+    Text("State: $state", style = MaterialTheme.typography.bodySmall)
+    Text("Approved devices: ${devices.size}", style = MaterialTheme.typography.bodySmall)
+    pending.forEach { request ->
+        Row {
+            Text("${request.clientName} (${request.clientId})", modifier = Modifier.weight(1f))
+            Button(onClick = { server.approve(request.id) }) { Text("Allow") }
+            Button(onClick = { server.deny(request.id) }) { Text("Deny") }
+        }
+    }
 }
 
 @Composable
