@@ -1,6 +1,7 @@
 package com.perpcorp.edgellm.ui.screens
 
 import android.graphics.BitmapFactory
+import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +28,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.llamatik.core.platform.GenStream
 import com.llamatik.core.platform.LlamaBridge
@@ -53,7 +56,8 @@ fun LlamatikStudioScreen() {
     var output by remember { mutableStateOf("") }
     var imageBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision")
+    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision", "Embeddings", "Video", "Voice")
+    val context = LocalContext.current
 
     Column(
         modifier = Modifier
@@ -164,6 +168,40 @@ fun LlamatikStudioScreen() {
                     status = "Done"
                 }
             }
+
+            4 -> EmbeddingsPanel(status) { modelPath, text ->
+                scope.launch {
+                    status = "Loading embedding model…"
+                    val result = withContext(Dispatchers.IO) {
+                        if (!File(modelPath).isFile) return@withContext "Embedding model not found: $modelPath"
+                        if (!LlamaBridge.initEmbedModel(modelPath)) return@withContext "Failed to load embedding model"
+                        val vector = LlamaBridge.embed(text)
+                        "dimensions=${vector.size}\n" + vector.take(12).joinToString(", ") { "%.4f".format(it) }
+                    }
+                    output = result
+                    status = "Done"
+                }
+            }
+
+            5 -> VideoGenPanel(status) { modelPath, prompt ->
+                scope.launch {
+                    status = "Loading video model…"
+                    val result = withContext(Dispatchers.IO) {
+                        if (!File(modelPath).isFile) return@withContext "Video model not found: $modelPath"
+                        if (!StableDiffusionBridge.initModel(modelPath)) return@withContext "Failed to load video model"
+                        if (!StableDiffusionBridge.supportsVideoGeneration()) return@withContext "This model cannot generate video"
+                        val bytes = StableDiffusionBridge.txt2video(prompt = prompt)
+                        if (bytes.isEmpty()) return@withContext "No video produced. Check logcat."
+                        val out = File(context.getExternalFilesDir(null), "llamatik-video-${System.currentTimeMillis()}.bin")
+                        out.writeBytes(bytes)
+                        "Saved ${bytes.size} bytes to ${out.absolutePath}"
+                    }
+                    output = result
+                    status = "Done"
+                }
+            }
+
+            6 -> VoicePanel()
         }
 
         Spacer(Modifier.height(16.dp))
@@ -217,6 +255,38 @@ private fun ImagePanel(status: String, onRun: (String, String) -> Unit) {
     PathField("Diffusion model path (.gguf/.safetensors)", modelPath) { modelPath = it }
     PathField("Prompt", prompt) { prompt = it }
     Button(onClick = { onRun(modelPath, prompt) }, enabled = status != "Loading diffusion model…") { Text("Generate image") }
+}
+
+@Composable
+private fun EmbeddingsPanel(status: String, onRun: (String, String) -> Unit) {
+    var modelPath by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("Thequickbrownfox") }
+    PathField("Embedding GGUF path", modelPath) { modelPath = it }
+    PathField("Text to embed", text) { text = it }
+    Button(onClick = { onRun(modelPath, text) }, enabled = status != "Loading embedding model…") { Text("Embed") }
+}
+
+@Composable
+private fun VideoGenPanel(status: String, onRun: (String, String) -> Unit) {
+    var modelPath by remember { mutableStateOf("") }
+    var prompt by remember { mutableStateOf("a llama running through the snow") }
+    PathField("Video-capable diffusion model path", modelPath) { modelPath = it }
+    PathField("Prompt", prompt) { prompt = it }
+    Button(onClick = { onRun(modelPath, prompt) }, enabled = status != "Loading video model…") { Text("Generate video") }
+    Text(
+        "Raw RGBA frames are saved to the app's external files directory.",
+        style = MaterialTheme.typography.bodySmall
+    )
+}
+
+@Composable
+private fun VoicePanel() {
+    val context = LocalContext.current
+    var text by remember { mutableStateOf("Hello from EdgeLLM and Llamatik.") }
+    val tts = remember { TextToSpeech(context) { } }
+    DisposableEffect(tts) { onDispose { tts.shutdown() } }
+    PathField("Text to speak", text) { text = it }
+    Button(onClick = { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "llamatik-tts") }) { Text("Speak on device") }
 }
 
 @Composable
