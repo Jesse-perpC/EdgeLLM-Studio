@@ -85,7 +85,10 @@ set(GGML_BACKEND_DL            OFF CACHE BOOL "" FORCE)
 
 # Android has no libgomp in the NDK; ggml-cpu falls back to its own thread
 # pool if OpenMP is unavailable, so keep this OFF.
+# GGML_LLAMAFILE is likewise unwanted on-device: it pulls in zip/bundle support
+# that a plain GGUF load never uses (same flag as PolyEngineInfer).
 set(GGML_OPENMP                OFF CACHE BOOL "" FORCE)
+set(GGML_LLAMAFILE             OFF CACHE BOOL "" FORCE)
 set(GGML_BLAS                  OFF CACHE BOOL "" FORCE)
 set(GGML_ACCELERATE            OFF CACHE BOOL "" FORCE)   # Apple only
 set(GGML_METAL                 OFF CACHE BOOL "" FORCE)   # Apple only

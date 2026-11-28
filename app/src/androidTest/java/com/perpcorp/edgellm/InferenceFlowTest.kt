@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 class InferenceFlowTest {
 
     @Test
-    fun offlineKnowledgeEngineReturnsResponse() = runBlocking {
+    fun missingModelReportsHonestFailure() = runBlocking {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val engine = LocalInferenceEngine(context)
 
@@ -54,7 +54,11 @@ class InferenceFlowTest {
         val lastChunk = chunks.last()
         assertTrue("Last chunk should be marked complete", lastChunk.isComplete)
         assertNotNull("Should have accumulated text", lastChunk.accumulatedText)
-        assertTrue("Token count should be > 0", lastChunk.tokenCount > 0)
+        assertTrue(
+            "Without a GGUF file the engine must report failure, not invent an answer",
+            lastChunk.accumulatedText.startsWith("GGUF inference failed:")
+        )
+        assertTrue("No tokens were decoded", lastChunk.tokenCount == 0)
     }
 
     @Test
@@ -174,6 +178,9 @@ class InferenceFlowTest {
         assertTrue("Should produce chunks with LoRA adapter", chunks.isNotEmpty())
         assertTrue("Should complete", chunks.last().isComplete)
         val lastChunk = chunks.last()
-        assertTrue("Backend should mention LoRA", lastChunk.backendUsed.contains("LoRA") || lastChunk.backendUsed.contains("Offline"))
+        assertTrue(
+            "Backend should report the GGUF failure path instead of fabricating LoRA output",
+            lastChunk.backendUsed.contains("GGUF")
+        )
     }
 }

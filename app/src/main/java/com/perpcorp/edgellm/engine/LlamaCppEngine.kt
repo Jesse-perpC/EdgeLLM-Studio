@@ -352,11 +352,10 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
      * weights stay on the CPU instead of the UI claiming Vulkan offload that
      * never happens.
      *
-     * Which APK you installed matters: only the `vulkan` product flavor
-     * compiles the ggml Vulkan backend (BuildConfig.GGML_VULKAN_COMPILED).
-     * The default `cpu` flavor can never offload, even on a Vulkan-capable
-     * device — and on a `vulkan` build running on a driverless device we still
-     * fall back to CPU instead of failing.
+     * There are no product flavors: GPU offload is compiled in only when the
+     * build is invoked with `-Pedgellm.vulkan=true`, which is reflected in
+     * BuildConfig.GGML_VULKAN_COMPILED. A CPU-only build can never offload, and
+     * a Vulkan build on a device with no registered GPU still falls back to CPU.
      */
     private fun resolveGpuLayers(ctx: LlamaContext, settings: HardwareAccelerationSettings): Int {
         if (settings.computeBackend == ComputeBackend.CPU_NEON) return 0
@@ -364,8 +363,8 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
             Log.w(
                 TAG,
                 "${settings.computeBackend.shortName} requested but this APK was built " +
-                    "CPU-only (flavor=${BuildConfig.FLAVOR}); running on CPU. Install the " +
-                    "`vulkan` flavor build for GPU offload."
+                    "CPU-only; running on CPU. Rebuild with -Pedgellm.vulkan=true " +
+                    "(requires the Vulkan SDK on the build host) for GPU offload."
             )
             return 0
         }

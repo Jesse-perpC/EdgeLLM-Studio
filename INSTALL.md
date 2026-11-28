@@ -17,7 +17,7 @@ EdgeLLM Studio is an on-device private LLM and ML runtime for Android featuring 
 ```
 
 1. **Local Engines (default, offline-first)**:
-   - Every format (GGUF via llama.cpp, MediaPipe/LiteRT, ONNX, TFLite, AICore when available) answers through the shared grounded knowledge pipeline with answer-only chat text.
+   - GGUF, MediaPipe/LiteRT, ONNX and TFLite run real on-device weights. If no usable model file is present the app reports the failure explicitly; it does not substitute canned knowledge-base answers.
    - `temperature = 0.0` greedy decoding + GBNF grammar (GGUF) or ChatML prompt jail (others) + unified post-decoder sanitizer prevent drift and hallucinations.
 2. **Cloud Assist (opt-in)**:
    - Handles overflow queries only when the user enables it and the device is online.
@@ -44,7 +44,7 @@ The shipped APK is a **single variant**. There are no Gradle product flavors.
 |---|---|---|
 | **ARM NEON (CPU)** | Always on (default) | Every ARM64 / x86_64 device. GGUF decodes on CPU. |
 | **NNAPI** | Automatic where the device provides delegates | ONNX / TFLite / MediaPipe paths when the OEM exposes NNAPI. |
-| **Vulkan (ggml)** | Opt-in CMake flag `EDGELLM_GPU_VULKAN=ON` at native build time | Requires Vulkan SDK (`glslc`) + SPIRV-Headers on the *build host*. Falls back to CPU at runtime if the device has no usable Vulkan driver. |
+| **Vulkan (ggml)** | `./gradlew assembleDebug -Pedgellm.vulkan=true` (sets `EDGELLM_GPU_VULKAN=ON` and `BuildConfig.GGML_VULKAN_COMPILED`) | Requires Vulkan SDK (`glslc`) + SPIRV-Headers on the *build host*. Falls back to CPU at runtime if the device has no usable Vulkan driver. |
 | **OpenCL** | Opt-in CMake flag `EDGELLM_GPU_OPENCL=ON` | Requires an OpenCL ICD for the target GPU (not in the NDK). |
 | **Hexagon HTP** | Opt-in CMake flag `EDGELLM_NPU_HEXAGON=ON` | Requires a licensed Hexagon SDK — **not shipped**. |
 
@@ -85,12 +85,16 @@ git submodule update --init --depth 1 -- llama.cpp
 unzip -l app/build/outputs/apk/debug/*.apk | grep libllama-android.so
 ```
 
-Optional — enable the Vulkan ggml backend at CMake time (host must have Vulkan SDK + SPIRV-Headers):
+Optional — enable the Vulkan ggml backend (host must have Vulkan SDK + SPIRV-Headers):
 
 ```bash
-# Pass -DEDGELLM_GPU_VULKAN=ON through Gradle externalNativeBuild arguments,
-# then rebuild. The same APK falls back to CPU when the device has no Vulkan driver.
+./gradlew assembleDebug -Pedgellm.vulkan=true
 ```
+
+The same APK falls back to CPU when the device has no usable Vulkan driver.
+A missing `llama.cpp` submodule is now a hard build error: `externalNativeBuild`
+is always configured, so a build can never silently ship without the GGUF JNI
+bridge.
 
 ### GitHub Actions (Automated CI/CD)
 

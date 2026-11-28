@@ -290,28 +290,6 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
             return@flow
         }
 
-        if (params.grammarMode == GrammarMode.GBNF_STRICT_FACTUAL &&
-            model.format == com.perpcorp.edgellm.data.model.ModelFormat.GGUF) {
-            llamaCppEngine.streamLlamaCppResponse(
-                prompt = effectivePrompt,
-                model = model,
-                settings = settings,
-                params = params,
-                useGbnfGrammar = true
-            ).collect { chunk ->
-                val displayText = if (!params.enforceJsonSchema && chunk.accumulatedText.contains("\"answer\":")) {
-                    try {
-                        val json = org.json.JSONObject(chunk.accumulatedText)
-                        json.optString("answer", chunk.accumulatedText)
-                    } catch (_: Exception) {
-                        chunk.accumulatedText.substringAfter("\"answer\":").substringAfter("\"").substringBeforeLast("\"")
-                    }
-                } else chunk.accumulatedText
-                emit(chunk.copy(accumulatedText = displayText))
-            }
-            return@flow
-        }
-
         // Every format with a real runtime returned above. If execution reaches
         // here there is no engine that can answer, so say that plainly instead
         // of fabricating a plausible-sounding response from a lookup table.
