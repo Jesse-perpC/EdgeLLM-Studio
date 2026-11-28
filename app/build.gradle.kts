@@ -14,10 +14,6 @@ val releaseKeystorePath = System.getenv("KEYSTORE_PATH") ?: "$rootDir/my-upload-
 val hasReleaseKeystore = file(releaseKeystorePath).exists()
 val allowDebugSignedRelease = System.getenv("ALLOW_DEBUG_SIGNED_RELEASE") == "true"
 
-// GGUF inference needs libllama-android.so. Opt in to the Vulkan backend with
-// `-Pedgellm.vulkan=true` (requires the Vulkan SDK / glslc on the build host).
-// Everything else builds the CPU/ARM NEON backend from a stock NDK.
-val enableVulkan = providers.gradleProperty("edgellm.vulkan").map { it.toBoolean() }.getOrElse(false)
 val releaseStorePassword = System.getenv("STORE_PASSWORD")
 val releaseKeyAlias = System.getenv("KEY_ALIAS") ?: "upload"
 val releaseKeyPassword = System.getenv("KEY_PASSWORD")
@@ -37,7 +33,7 @@ android {
 
     // Safety net when secrets plugin skips blank .env values
     buildConfigField("String", "GEMINI_API_KEY", "\"\"")
-    buildConfigField("boolean", "GGML_VULKAN_COMPILED", enableVulkan.toString())
+    buildConfigField("boolean", "GGML_VULKAN_COMPILED", "false")
     buildConfigField("String", "FLAVOR", "\"standard\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -105,7 +101,6 @@ android {
     cmake {
       path = file("src/main/cpp/CMakeLists.txt")
       version = "3.22.1"
-      arguments += listOf("-DEDGELLM_GPU_VULKAN=$enableVulkan")
     }
   }
 

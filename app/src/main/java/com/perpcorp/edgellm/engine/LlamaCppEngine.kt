@@ -353,9 +353,10 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
      * never happens.
      *
      * There are no product flavors: GPU offload is compiled in only when the
-     * build is invoked with `-Pedgellm.vulkan=true`, which is reflected in
-     * BuildConfig.GGML_VULKAN_COMPILED. A CPU-only build can never offload, and
-     * a Vulkan build on a device with no registered GPU still falls back to CPU.
+     * native build sets EDGELLM_GPU_VULKAN=ON (needs the Vulkan SDK on the build
+     * host) and BuildConfig.GGML_VULKAN_COMPILED reflects that. A CPU-only build
+     * can never offload, and a Vulkan build on a device with no registered GPU
+     * still falls back to CPU.
      */
     private fun resolveGpuLayers(ctx: LlamaContext, settings: HardwareAccelerationSettings): Int {
         if (settings.computeBackend == ComputeBackend.CPU_NEON) return 0
@@ -363,7 +364,7 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
             Log.w(
                 TAG,
                 "${settings.computeBackend.shortName} requested but this APK was built " +
-                    "CPU-only; running on CPU. Rebuild with -Pedgellm.vulkan=true " +
+                    "CPU-only; running on CPU. Build with EDGELLM_GPU_VULKAN=ON " +
                     "(requires the Vulkan SDK on the build host) for GPU offload."
             )
             return 0

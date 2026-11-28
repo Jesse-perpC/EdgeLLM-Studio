@@ -44,7 +44,7 @@ The shipped APK is a **single variant**. There are no Gradle product flavors.
 |---|---|---|
 | **ARM NEON (CPU)** | Always on (default) | Every ARM64 / x86_64 device. GGUF decodes on CPU. |
 | **NNAPI** | Automatic where the device provides delegates | ONNX / TFLite / MediaPipe paths when the OEM exposes NNAPI. |
-| **Vulkan (ggml)** | `./gradlew assembleDebug -Pedgellm.vulkan=true` (sets `EDGELLM_GPU_VULKAN=ON` and `BuildConfig.GGML_VULKAN_COMPILED`) | Requires Vulkan SDK (`glslc`) + SPIRV-Headers on the *build host*. Falls back to CPU at runtime if the device has no usable Vulkan driver. |
+| **Vulkan (ggml)** | Opt-in CMake flag `EDGELLM_GPU_VULKAN=ON` at native build time | Requires Vulkan SDK (`glslc`) + SPIRV-Headers on the *build host*. Falls back to CPU at runtime if the device has no usable Vulkan driver. |
 | **OpenCL** | Opt-in CMake flag `EDGELLM_GPU_OPENCL=ON` | Requires an OpenCL ICD for the target GPU (not in the NDK). |
 | **Hexagon HTP** | Opt-in CMake flag `EDGELLM_NPU_HEXAGON=ON` | Requires a licensed Hexagon SDK — **not shipped**. |
 
@@ -85,13 +85,11 @@ git submodule update --init --depth 1 -- llama.cpp
 unzip -l app/build/outputs/apk/debug/*.apk | grep libllama-android.so
 ```
 
-Optional — enable the Vulkan ggml backend (host must have Vulkan SDK + SPIRV-Headers):
+Optional — the Vulkan ggml backend is an opt-in CMake flag
+(`EDGELLM_GPU_VULKAN=ON`) and needs the Vulkan SDK + SPIRV-Headers on the build
+host. The default APK runs GGUF on ARM NEON and never claims GPU offload it
+cannot deliver.
 
-```bash
-./gradlew assembleDebug -Pedgellm.vulkan=true
-```
-
-The same APK falls back to CPU when the device has no usable Vulkan driver.
 A missing `llama.cpp` submodule is now a hard build error: `externalNativeBuild`
 is always configured, so a build can never silently ship without the GGUF JNI
 bridge.
