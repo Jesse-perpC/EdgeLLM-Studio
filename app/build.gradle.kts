@@ -206,6 +206,14 @@ dependencies {
   // hardcoded knowledge engine.
   implementation(libs.tensorflow.lite)
   implementation(libs.generative.ai)
+
+  // Llamatik SDK modules (on-device LLM/STT/SD/VLM bridges, agents, RAG, LAN server).
+  implementation(project(":llamatik-sdk"))
+  implementation(project(":llamatik-sdk-agent"))
+  implementation(project(":llamatik-network"))
+  implementation(project(":llamatik-server-lib"))
+  implementation(project(":llamatik-host"))
+
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

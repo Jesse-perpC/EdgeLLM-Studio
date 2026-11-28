@@ -36,3 +36,10 @@ dependencyResolutionManagement {
 rootProject.name = "EdgeLLM Studio"
 
 include(":app")
+
+// Llamatik SDK modules (Android-only ports of the upstream KMP modules).
+include(":llamatik-server-lib")
+include(":llamatik-network")
+include(":llamatik-sdk")
+include(":llamatik-sdk-agent")
+include(":llamatik-host")
