@@ -88,6 +88,7 @@ import com.perpcorp.edgellm.ui.screens.DeviceAndModelsScreen
 import com.perpcorp.edgellm.ui.screens.EncryptedVaultScreen
 import com.perpcorp.edgellm.ui.screens.HfExplorerScreen
 import com.perpcorp.edgellm.ui.screens.ImageTaskScreen
+import com.perpcorp.edgellm.ui.screens.LlamatikStudioScreen
 import com.perpcorp.edgellm.ui.screens.InferenceScreen
 import com.perpcorp.edgellm.ui.screens.ModelArenaScreen
 import com.perpcorp.edgellm.ui.screens.PluginPipelineScreen
@@ -103,6 +104,7 @@ enum class AppDestination(val label: String, val icon: ImageVector) {
     HF_EXPLORER("HF Hub", Icons.Default.Public),
     CHAT("Chat", Icons.Default.Chat),
     IMAGE_STUDIO("Image AI", Icons.Default.AutoAwesome),
+    LLAMATIK("Llamatik", Icons.Default.Memory),
     RAG_DEBUG("RAG Debug", Icons.Default.Analytics),
     API("Server", Icons.Default.Hub),
     BENCHMARK("Arena", Icons.Default.CompareArrows),
@@ -393,6 +395,7 @@ fun EdgeLLMApp(
                             AppDestination.IMAGE_STUDIO -> ImageTaskScreen(
                                 viewModel = viewModel
                             )
+                            AppDestination.LLAMATIK -> LlamatikStudioScreen()
                             AppDestination.RAG_DEBUG -> RagDebugScreen(
                                 viewModel = viewModel
                             )

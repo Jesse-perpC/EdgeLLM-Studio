@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import org.gradle.api.tasks.testing.Test
 
 plugins {
   alias(libs.plugins.android.application)
@@ -21,12 +22,12 @@ val releaseKeyPassword = System.getenv("KEY_PASSWORD")
 android {
   namespace = "com.perpcorp.edgellm"
   ndkVersion = "27.3.13750724"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
     applicationId = "com.aistudio.edgellm.qvmxrp"
-    minSdk = 24
-    targetSdk = 36
+    minSdk = 26
+    targetSdk = 37
     val buildNumber = (System.getenv("BUILD_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
     versionCode = buildNumber
     versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.$buildNumber"
@@ -85,8 +86,8 @@ android {
     }
   }
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
   }
   buildFeatures {
     compose = true
@@ -108,12 +109,21 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       isReturnDefaultValues = true
+      // Robolectric downloads its android-all jars at test runtime; the
+      // default Maven host rate-limits shared CI IPs with HTTP 429.
+      // Configured below via tasks.withType<Test>().
     }
   }
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
   }
+}
+
+// Robolectric fetches android-all jars at test runtime; point it at the
+// alternate Maven Central host to avoid 429s from repo.maven.apache.org.
+tasks.withType<Test>().configureEach {
+  systemProperty("robolectric.dependency.repo.url", "https://repo1.maven.org/maven2/")
 }
 
 // Fail loudly only when a release APK/AAB is actually packaged without a real
@@ -206,6 +216,14 @@ dependencies {
   // hardcoded knowledge engine.
   implementation(libs.tensorflow.lite)
   implementation(libs.generative.ai)
+
+  // Llamatik SDK modules (on-device LLM/STT/SD/VLM bridges, agents, RAG, LAN server).
+  implementation(project(":llamatik-sdk"))
+  implementation(project(":llamatik-sdk-agent"))
+  implementation(project(":llamatik-network"))
+  implementation(project(":llamatik-server-lib"))
+  implementation(project(":llamatik-host"))
+
   // implementation(libs.play.services.location)
   implementation(libs.retrofit)
   testImplementation(libs.androidx.compose.ui.test.junit4)

@@ -7,10 +7,10 @@ pluginManagement {
         includeGroupByRegex("androidx.*")
       }
     }
-    mavenCentral()
-    // Fallback host: GitHub-hosted runners share an IP pool and Maven Central
-    // can return 429 for plugin artifacts too.
+    // Alternate Maven Central host first: shared CI IPs get 429s from
+    // repo.maven.apache.org on large plugin/dependency artifacts.
     maven { url = uri("https://repo1.maven.org/maven2/") }
+    mavenCentral()
     gradlePluginPortal()
   }
 }
@@ -25,14 +25,21 @@ dependencyResolutionManagement {
   repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
   repositories {
     google()
-    mavenCentral()
-    // repo.maven.apache.org rate-limits shared CI IPs with HTTP 429 when
-    // downloading Robolectric's large nativeruntime-dist-compat jar. Try the
-    // alternate canonical host before giving up.
+    // repo.maven.apache.org rate-limits shared CI IPs with HTTP 429 on large
+    // jars (Robolectric's nativeruntime-dist-compat). Use the alternate Maven
+    // Central host first; Gradle does not reliably fail over after a 429.
     maven { url = uri("https://repo1.maven.org/maven2/") }
+    mavenCentral()
   }
 }
 
 rootProject.name = "EdgeLLM Studio"
 
 include(":app")
+
+// Llamatik SDK modules (Android-only ports of the upstream KMP modules).
+include(":llamatik-server-lib")
+include(":llamatik-network")
+include(":llamatik-sdk")
+include(":llamatik-sdk-agent")
+include(":llamatik-host")
