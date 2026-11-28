@@ -35,7 +35,14 @@ import com.llamatik.core.platform.LlamaBridge
 import com.llamatik.core.platform.MultimodalBridge
 import com.llamatik.core.platform.StableDiffusionBridge
 import com.llamatik.core.platform.WhisperBridge
+import com.llamatik.sdk.framework.Agent
+import com.llamatik.sdk.framework.AgentStreamChunk
+import com.llamatik.sdk.rag.VectorStoreData
+import com.llamatik.sdk.rag.VectorStoreItem
+import com.llamatik.sdk.rag.buildPromptTight
+import com.llamatik.sdk.rag.retrieveContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -56,7 +63,7 @@ fun LlamatikStudioScreen() {
     var output by remember { mutableStateOf("") }
     var imageBytes by remember { mutableStateOf<ByteArray?>(null) }
 
-    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision", "Embeddings", "Video", "Voice")
+    val tabs = listOf("LLM Chat", "Whisper STT", "Image Gen", "Vision", "Embeddings", "Video", "Voice", "Agent", "RAG")
     val context = LocalContext.current
 
     Column(
@@ -202,6 +209,56 @@ fun LlamatikStudioScreen() {
             }
 
             6 -> VoicePanel()
+
+            7 -> AgentPanel(status) { modelPath, prompt ->
+                scope.launch {
+                    status = "Running agent…"
+                    val result = withContext(Dispatchers.IO) {
+                        if (!File(modelPath).isFile) return@withContext "GGUF not found: $modelPath"
+                        val agent = Agent {
+                            name("Edge Assistant")
+                            systemPrompt("You are a helpful, concise on-device assistant.")
+                            model(modelPath)
+                            tools { builtIns() }
+                        }
+                        val sb = StringBuilder()
+                        agent.stream(prompt).collect { chunk ->
+                            when (chunk) {
+                                is AgentStreamChunk.Delta -> sb.append(chunk.text)
+                                is AgentStreamChunk.Failure -> sb.append("\n[agent error] ").append(chunk.message)
+                                else -> Unit
+                            }
+                        }
+                        sb.toString()
+                    }
+                    output = result
+                    status = "Done"
+                }
+            }
+
+            8 -> RagPanel(status) { embedPath, genPath, docs, question ->
+                scope.launch {
+                    status = "Indexing documents…"
+                    val result = withContext(Dispatchers.IO) {
+                        if (!File(embedPath).isFile || !File(genPath).isFile) {
+                            return@withContext "Embedding or generation model not found"
+                        }
+                        if (!LlamaBridge.initEmbedModel(embedPath)) return@withContext "Failed to load embedding model"
+                        val lines = docs.lines().map { it.trim() }.filter { it.isNotBlank() }
+                        val store = VectorStoreData(
+                            lines.mapIndexed { index, line ->
+                                VectorStoreItem(index.toString(), line, LlamaBridge.embed(line).toList())
+                            }
+                        )
+                        val contexts = retrieveContext(LlamaBridge.embed(question).toList(), question, store)
+                            .map { it.text }
+                        if (!LlamaBridge.initGenerateModel(genPath)) return@withContext "Failed to load generation model"
+                        LlamaBridge.generate(buildPromptTight(question, contexts))
+                    }
+                    output = result
+                    status = "Done"
+                }
+            }
         }
 
         Spacer(Modifier.height(16.dp))
@@ -277,6 +334,35 @@ private fun VideoGenPanel(status: String, onRun: (String, String) -> Unit) {
         "Raw RGBA frames are saved to the app's external files directory.",
         style = MaterialTheme.typography.bodySmall
     )
+}
+
+@Composable
+private fun AgentPanel(status: String, onRun: (String, String) -> Unit) {
+    var modelPath by remember { mutableStateOf("") }
+    var prompt by remember { mutableStateOf("What is 17 * 23? Use a tool if needed.") }
+    PathField("GGUF model path", modelPath) { modelPath = it }
+    PathField("Task", prompt) { prompt = it }
+    Button(onClick = { onRun(modelPath, prompt) }, enabled = status != "Running agent…") { Text("Run agent") }
+    Text("Built-in tools are registered; a tool call needs an executor to run.", style = MaterialTheme.typography.bodySmall)
+}
+
+@Composable
+private fun RagPanel(status: String, onRun: (String, String, String, String) -> Unit) {
+    var embedPath by remember { mutableStateOf("") }
+    var genPath by remember { mutableStateOf("") }
+    var docs by remember { mutableStateOf("") }
+    var question by remember { mutableStateOf("") }
+    PathField("Embedding GGUF path", embedPath) { embedPath = it }
+    PathField("Generation GGUF path", genPath) { genPath = it }
+    OutlinedTextField(
+        value = docs,
+        onValueChange = { docs = it },
+        label = { Text("Documents (one per line)") },
+        modifier = Modifier.fillMaxWidth()
+    )
+    Spacer(Modifier.height(8.dp))
+    PathField("Question", question) { question = it }
+    Button(onClick = { onRun(embedPath, genPath, docs, question) }, enabled = status != "Indexing documents…") { Text("Answer from documents") }
 }
 
 @Composable
