@@ -108,6 +108,11 @@ android {
     unitTests {
       isIncludeAndroidResources = true
       isReturnDefaultValues = true
+      // Robolectric downloads its android-all jars at test runtime; the
+      // default Maven host rate-limits shared CI IPs with HTTP 429.
+      all {
+        systemProperty("robolectric.dependency.repo.url", "https://repo1.maven.org/maven2/")
+      }
     }
   }
   dependenciesInfo {
