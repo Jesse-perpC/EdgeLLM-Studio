@@ -1,39 +1,24 @@
 plugins {
   alias(libs.plugins.android.library)
-  id("org.jetbrains.kotlin.plugin.serialization") version "2.2.10"
+  id("org.jetbrains.kotlin.plugin.serialization") version "2.4.21"
 }
 
 android {
   namespace = "com.llamatik.sdk"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk = 37
 
   defaultConfig {
-    minSdk = 24
+    minSdk = 26
   }
 
   compileOptions {
-    sourceCompatibility = JavaVersion.VERSION_11
-    targetCompatibility = JavaVersion.VERSION_11
+    sourceCompatibility = JavaVersion.VERSION_21
+    targetCompatibility = JavaVersion.VERSION_21
   }
 }
 
-// AGP 9 built-in Kotlin: no org.jetbrains.kotlin.android plugin is applied.
-// The published core artifact asks for Kotlin 2.4 stdlib; keep the compiler-aligned 2.2.10 one.
-configurations.configureEach {
-  resolutionStrategy.force(
-    "org.jetbrains.kotlin:kotlin-stdlib:2.2.10",
-    "org.jetbrains.kotlin:kotlin-stdlib-common:2.2.10",
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk7:2.2.10",
-    "org.jetbrains.kotlin:kotlin-stdlib-jdk8:2.2.10",
-  )
-}
-
 kotlin {
-  compilerOptions {
-    // com.llamatik:core:2.5.2 ships Kotlin 2.4 metadata; compile against it with KGP 2.2.10.
-    freeCompilerArgs.add("-Xskip-metadata-version-check")
-    // Clock/TimeSource are Experimental in Kotlin 2.2 (stable only in 2.3).
-    freeCompilerArgs.add("-opt-in=kotlin.time.ExperimentalTime")
+  compilerOptions {    freeCompilerArgs.add("-opt-in=kotlin.time.ExperimentalTime")
   }
 }
 
