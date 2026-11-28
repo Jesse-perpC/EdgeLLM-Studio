@@ -6,7 +6,7 @@ plugins {
 android {
   // No `server-lib` hyphen in JVM package names; published artifact id is `com.llamatik:server`.
   namespace = "com.llamatik.server"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
     minSdk = 26

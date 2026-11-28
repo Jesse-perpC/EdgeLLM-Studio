@@ -6,7 +6,7 @@ plugins {
 android {
   // Hyphens are illegal in JVM package names, so the original KMP namespace is kept.
   namespace = "com.llamatik.sdk.agent"
-  compileSdk { version = release(36) { minorApiLevel = 1 } }
+  compileSdk { version = release(37) { minorApiLevel = 0 } }
 
   defaultConfig {
     minSdk = 26
