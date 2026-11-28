@@ -78,18 +78,18 @@ jobs:
         run: |
           set -euo pipefail
           # Plugin markers (Kotlin Compose, AGP, etc.) are fetched at settings
-          # time. Transient 5xx/timeouts from the plugin repositories have
-          # failed otherwise-valid builds; retry a couple of times.
-          for attempt in 1 2 3; do
+          # time. Transient 5xx/429s from Maven Central or the plugin
+          # repositories have failed otherwise-valid builds; retry with backoff.
+          for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace assembleDebug lintDebug ktlintCheck testDebugUnitTest; then
               exit 0
             fi
-            if [[ "$attempt" -eq 3 ]]; then
+            if [[ "$attempt" -eq 5 ]]; then
               echo "::error::Gradle build failed after $attempt attempts"
               exit 1
             fi
-            echo "Gradle attempt $attempt failed; retrying in 30s"
-            sleep 30
+            echo "Gradle attempt $attempt failed; retrying in 60s"
+            sleep 60
           done
 
       - name: Verify GGUF native library is packaged
@@ -191,18 +191,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace \
               -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
               assembleRelease bundleRelease; then
               exit 0
             fi
-            if [[ "$attempt" -eq 3 ]]; then
+            if [[ "$attempt" -eq 5 ]]; then
               echo "::error::Gradle release build failed after $attempt attempts"
               exit 1
             fi
-            echo "Gradle attempt $attempt failed; retrying in 30s"
-            sleep 30
+            echo "Gradle attempt $attempt failed; retrying in 60s"
+            sleep 60
           done
 
       - name: Verify release artifacts and calculate checksums

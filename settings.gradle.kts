@@ -8,6 +8,9 @@ pluginManagement {
       }
     }
     mavenCentral()
+    // Fallback host: GitHub-hosted runners share an IP pool and Maven Central
+    // can return 429 for plugin artifacts too.
+    maven { url = uri("https://repo1.maven.org/maven2/") }
     gradlePluginPortal()
   }
 }
@@ -23,6 +26,10 @@ dependencyResolutionManagement {
   repositories {
     google()
     mavenCentral()
+    // repo.maven.apache.org rate-limits shared CI IPs with HTTP 429 when
+    // downloading Robolectric's large nativeruntime-dist-compat jar. Try the
+    // alternate canonical host before giving up.
+    maven { url = uri("https://repo1.maven.org/maven2/") }
   }
 }
 
