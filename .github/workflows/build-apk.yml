@@ -50,7 +50,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "ndk;27.3.13750724" "cmake;3.22.1"
+          "$SDKMANAGER" "platforms;android-36" "ndk;27.3.13750724" "cmake;3.22.1"
 
       - name: Reject committed signing material and secrets
         shell: bash
@@ -169,7 +169,7 @@ jobs:
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null || true
-          "$SDKMANAGER" "platforms;android-37" "ndk;27.3.13750724" "cmake;3.22.1"
+          "$SDKMANAGER" "platforms;android-36" "ndk;27.3.13750724" "cmake;3.22.1"
 
       - name: Configure release signing
         shell: bash

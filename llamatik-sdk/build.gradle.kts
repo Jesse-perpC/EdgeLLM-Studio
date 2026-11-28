@@ -5,7 +5,7 @@ plugins {
 
 android {
   namespace = "com.llamatik.sdk"
-  compileSdk = 37
+  compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
     minSdk = 26
