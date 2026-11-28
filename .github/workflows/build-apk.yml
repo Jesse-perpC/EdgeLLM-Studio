@@ -74,7 +74,23 @@ jobs:
           keytool -genkeypair -v             -keystore debug.keystore             -storepass android             -alias androiddebugkey             -keypass android             -keyalg RSA -keysize 2048 -validity 10000             -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Run CPU debug build, lint, static analysis, and unit tests
-        run: ./gradlew --no-daemon --stacktrace assembleDebug lintDebug ktlintCheck testDebugUnitTest
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Plugin markers (Kotlin Compose, AGP, etc.) are fetched at settings
+          # time. Transient 5xx/timeouts from the plugin repositories have
+          # failed otherwise-valid builds; retry a couple of times.
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace assembleDebug lintDebug ktlintCheck testDebugUnitTest; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::Gradle build failed after $attempt attempts"
+              exit 1
+            fi
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
 
       - name: Verify GGUF native library is packaged
         shell: bash
@@ -172,10 +188,22 @@ jobs:
           chmod +x ./gradlew
 
       - name: Build signed production CPU APK and AAB
+        shell: bash
         run: |
-          ./gradlew --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            assembleRelease bundleRelease
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              assembleRelease bundleRelease; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::Gradle release build failed after $attempt attempts"
+              exit 1
+            fi
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
 
       - name: Verify release artifacts and calculate checksums
         shell: bash

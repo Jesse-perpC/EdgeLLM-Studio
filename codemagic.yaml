@@ -66,15 +66,29 @@ workflows:
       - name: Static analysis and unit tests
         script: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            ktlintCheck lintDebug testDebugUnitTest
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              ktlintCheck lintDebug testDebugUnitTest; then
+              break
+            fi
+            [[ "$attempt" -eq 3 ]] && exit 1
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
       - name: Assemble debug APK
         script: |
           set -euo pipefail
-          ./gradlew --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            assembleDebug
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              assembleDebug; then
+              break
+            fi
+            [[ "$attempt" -eq 3 ]] && exit 1
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
     artifacts:
       - app/build/outputs/apk/**/*.apk
       - app/build/reports/ktlint/**/*.txt
@@ -128,12 +142,26 @@ workflows:
           export KEY_ALIAS="${CM_KEY_ALIAS:-upload}"
           export KEY_PASSWORD="$CM_KEY_PASSWORD"
 
-          ./gradlew --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            ktlintCheck testDebugUnitTest
-          ./gradlew --no-daemon --stacktrace \
-            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
-            assembleRelease
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              ktlintCheck testDebugUnitTest; then
+              break
+            fi
+            [[ "$attempt" -eq 3 ]] && exit 1
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              assembleRelease; then
+              break
+            fi
+            [[ "$attempt" -eq 3 ]] && exit 1
+            echo "Gradle attempt $attempt failed; retrying in 30s"
+            sleep 30
+          done
     artifacts:
       - app/build/outputs/apk/**/*.apk
       - app/build/outputs/mapping/**/mapping.txt
