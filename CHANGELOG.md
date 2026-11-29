@@ -33,6 +33,10 @@ All notable changes to EdgeLLM Studio are documented here. Versions follow
   server survive minification.
 - Llamatik is reachable from the navigation menu.
 - Share server no longer collides with EdgeLLM's own API server on 8080.
+- The Image Gen panel now converts stable-diffusion.cpp's raw RGBA output to a
+  `Bitmap` instead of trying to decode it as PNG.
+- Model loading errors are reported on the UI thread rather than from a
+  background coroutine.
 
 ## [1.0.99]
 

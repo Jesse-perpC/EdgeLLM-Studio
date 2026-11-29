@@ -32,11 +32,11 @@ See [`CHANGELOG.md`](CHANGELOG.md) and [`docs/LLAMATIK_MERGE.md`](docs/LLAMATIK_
 | GGUF inference (EdgeLLM engine) | Implemented; builds `libllama-android.so` from the pinned `llama.cpp` submodule |
 | GGUF inference (Llamatik engine) | Implemented; `LlamaBridge` streaming from the bundled AAR |
 | Whisper speech-to-text | Implemented; `WhisperBridge` (16 kHz mono WAV in, text out) |
-| Stable Diffusion txt2img | Implemented; `StableDiffusionBridge` returns PNG bytes |
+| Stable Diffusion txt2img | Implemented; `StableDiffusionBridge` returns raw RGBA pixels, which the lab renders to a `Bitmap` |
 | Text-to-video | Implemented; `StableDiffusionBridge.txt2video` for video-capable models |
 | Vision / VLM | Implemented; `MultimodalBridge` with a GGUF + mmproj pair |
 | Embeddings | Implemented; `LlamaBridge.initEmbedModel` / `embed` |
-| Agent framework | Implemented; Agent DSL, built-in tools, `AgentRuntime` module |
+| Agent framework | Implemented in the SDK; the lab streams an `Agent` with built-in tools registered. `AgentRuntime` is compiled but the UI does not yet attach a tool executor |
 | RAG | Implemented; vector store, MMR retrieval, grounded prompt builder |
 | LAN model sharing | Implemented; embedded Ktor `/v1` server with pairing approval |
 | MediaPipe / LiteRT `.task` models | Implemented through the MediaPipe Tasks GenAI AAR |
@@ -155,6 +155,10 @@ Report vulnerabilities per [`SECURITY.md`](SECURITY.md), not in a public issue.
 - The Llamatik Engine Lab is a model-path-driven lab UI, not a full chat-history
   product. Llamatik's upstream Compose UI (history, companion mode, 12-language
   localization) was not ported.
+- Agent tool calls stream through the `Agent` DSL, but the lab does not attach a
+  tool executor, so built-in tools are registered without being run.
+- Text-to-video writes packed RGBA frames (16-byte header + frames) to a `.bin`
+  file; it is not an MP4 and needs a player that understands that layout.
 - Model weights, video-upscaler models and ControlNet weights are not bundled.
 - The LAN server runs inside the app process; long background sessions need a
   foreground service (not yet wired) and may be stopped by the OS.

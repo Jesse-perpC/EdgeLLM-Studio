@@ -1,5 +1,6 @@
 package com.perpcorp.edgellm.ui.screens
 
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.speech.tts.TextToSpeech
 import androidx.compose.foundation.Image
@@ -133,13 +134,14 @@ fun LlamatikStudioScreen() {
             2 -> ImagePanel(status) { modelPath, prompt ->
                 scope.launch {
                     status = "Loading diffusion model…"
+                    var problem: String? = null
                     val bytes = withContext(Dispatchers.IO) {
                         if (!File(modelPath).isFile) {
-                            status = "Model not found: $modelPath"
+                            problem = "Model not found: $modelPath"
                             return@withContext null
                         }
                         if (!StableDiffusionBridge.initModel(modelPath)) {
-                            status = "Failed to load diffusion model"
+                            problem = "Failed to load diffusion model"
                             return@withContext null
                         }
                         StableDiffusionBridge.txt2img(prompt = prompt)
@@ -149,7 +151,7 @@ fun LlamatikStudioScreen() {
                         output = ""
                         status = "Image generated (${bytes.size} bytes)"
                     } else {
-                        status = "No image produced. Check model path and logcat."
+                        status = problem ?: "No image produced. Check model path and logcat."
                     }
                 }
             }
@@ -276,7 +278,15 @@ fun LlamatikStudioScreen() {
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
         val bitmap = remember(imageBytes) {
-            imageBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+            // StableDiffusionBridge returns raw RGBA pixels (not PNG), so decode
+            // it explicitly; BitmapFactory is only a fallback for encoded data.
+            imageBytes?.let { bytes ->
+                if (bytes.size == 512 * 512 * 4) {
+                    rgbaToBitmap(bytes, 512, 512)
+                } else {
+                    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                }
+            }
         }
         bitmap?.let {
             Spacer(Modifier.height(12.dp))
@@ -386,6 +396,7 @@ private fun ShareDevicePanel() {
         }
     }
     val server = remember { EmbeddedServer(store) { false } }
+    DisposableEffect(server) { onDispose { server.stop() } }
     val state by server.state.collectAsState()
     val pending by server.pendingRequests.collectAsState()
     val devices by server.devices.collectAsState()
@@ -477,4 +488,18 @@ private fun VisionPanel(status: String, onRun: (String, String, String, String) 
     PathField("Image path", imagePath) { imagePath = it }
     PathField("Prompt", prompt) { prompt = it }
     Button(onClick = { onRun(modelPath, mmprojPath, imagePath, prompt) }, enabled = status != "Loading vision model…") { Text("Analyze image") }
+}
+
+/** Converts packed RGBA bytes (the format returned by stable-diffusion.cpp) to a Bitmap. */
+private fun rgbaToBitmap(bytes: ByteArray, width: Int, height: Int): Bitmap {
+    val pixels = IntArray(width * height)
+    for (i in pixels.indices) {
+        val offset = i * 4
+        val r = bytes[offset].toInt() and 0xFF
+        val g = bytes[offset + 1].toInt() and 0xFF
+        val b = bytes[offset + 2].toInt() and 0xFF
+        val a = bytes[offset + 3].toInt() and 0xFF
+        pixels[i] = (a shl 24) or (r shl 16) or (g shl 8) or b
+    }
+    return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
 }

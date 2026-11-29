@@ -62,6 +62,10 @@ minSdk 26 / compileSdk 37, so the whole project was aligned:
   ggml Whisper, diffusion and mmproj files via the on-screen path fields.
 - Video upscaling models (Llamatik has the API but no bundled model), ControlNet
   UI, and MTP/speculative-decoding UI.
+- A tool executor for the Agent panel. `:llamatik-sdk-agent` (`AgentRuntime`,
+  permissions, workflows, platform tools) is compiled, but the lab streams the
+  `Agent` DSL with built-in tools registered and does not attach an executor, so
+  tool calls are surfaced rather than executed.
 - Firebase diagnostics, Play review prompts and the Hugo documentation site.
 
 ## Verification
