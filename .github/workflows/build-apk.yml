@@ -43,7 +43,10 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: true
+          # Cache the dependency and build outputs so a re-run after a rate
+          # limited download does not re-fetch the whole world (which is what
+          # turned a transient 429 into a hard tag-build failure).
+          cache-enabled: true
 
       - name: Install required Android SDK packages
         shell: bash
@@ -75,6 +78,31 @@ jobs:
           chmod +x ./gradlew
           keytool -genkeypair -v             -keystore debug.keystore             -storepass android             -alias androiddebugkey             -keypass android             -keyalg RSA -keysize 2048 -validity 10000             -dname "CN=Android Debug,O=Android,C=US"
 
+      - name: Pre-fetch lint/test dependencies (Robolectric)
+        shell: bash
+        run: |
+          set -uo pipefail
+          # Resolve the debug unit-test runtime classpath (which pulls Robolectric's
+          # nativeruntime-dist-compat and android-all jars) ahead of the main build
+          # step. Shared runner IPs get HTTP 429 from Maven Central on large
+          # artifacts; retry with backoff. This is best-effort: a failure here only
+          # prints a warning and the main step (which also retries and uses the
+          # Gradle cache) remains the source of truth.
+          for attempt in $(seq 1 12); do
+            if ./gradlew --no-daemon :app:dependencies --configuration debugUnitTestRuntimeClasspath > /tmp/robolectric-prefetch.log 2>&1; then
+              echo "Pre-fetched test/lint dependencies."
+              exit 0
+            fi
+            if grep -qiE '429|too many requests|Could not (download|resolve)' /tmp/robolectric-prefetch.log; then
+              echo "Attempt $attempt hit a rate-limited download; retrying in 90s"
+            else
+              echo "Attempt $attempt could not resolve the classpath; retrying in 90s"
+              tail -n 30 /tmp/robolectric-prefetch.log || true
+            fi
+            [[ "$attempt" -eq 12 ]] && { echo "::warning::Pre-fetch could not complete after $attempt attempts; the main build step will retry with its own backoff."; exit 0; }
+            sleep 90
+          done
+
       - name: Run CPU debug build, lint, static analysis, and unit tests
         shell: bash
         run: |
@@ -82,16 +110,16 @@ jobs:
           # Plugin markers (Kotlin Compose, AGP, etc.) are fetched at settings
           # time. Transient 5xx/429s from Maven Central or the plugin
           # repositories have failed otherwise-valid builds; retry with backoff.
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             if ./gradlew --no-daemon --stacktrace assembleDebug lintDebug ktlintCheck testDebugUnitTest; then
               exit 0
             fi
-            if [[ "$attempt" -eq 5 ]]; then
+            if [[ "$attempt" -eq 8 ]]; then
               echo "::error::Gradle build failed after $attempt attempts"
               exit 1
             fi
-            echo "Gradle attempt $attempt failed; retrying in 60s"
-            sleep 60
+            echo "Gradle attempt $attempt failed; retrying in 90s"
+            sleep 90
           done
 
       - name: Verify minified release build (debug-signed dry run)
@@ -101,16 +129,16 @@ jobs:
           ALLOW_DEBUG_SIGNED_RELEASE: "true"
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
+          for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace assembleRelease; then
               exit 0
             fi
-            if [[ "$attempt" -eq 3 ]]; then
+            if [[ "$attempt" -eq 5 ]]; then
               echo "::error::Release (R8) build failed after $attempt attempts"
               exit 1
             fi
-            echo "Release attempt $attempt failed; retrying in 60s"
-            sleep 60
+            echo "Release attempt $attempt failed; retrying in 90s"
+            sleep 90
           done
 
       - name: Verify GGUF and Llamatik native libraries are packaged
@@ -190,7 +218,7 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
-          cache-disabled: true
+          cache-enabled: true
 
       - name: Install required Android SDK packages
         if: steps.gate.outputs.ready == 'true'
@@ -224,18 +252,18 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3 4 5; do
+          for attempt in 1 2 3 4 5 6 7 8; do
             if ./gradlew --no-daemon --stacktrace \
               -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
               assembleRelease bundleRelease; then
               exit 0
             fi
-            if [[ "$attempt" -eq 5 ]]; then
+            if [[ "$attempt" -eq 8 ]]; then
               echo "::error::Gradle release build failed after $attempt attempts"
               exit 1
             fi
-            echo "Gradle attempt $attempt failed; retrying in 60s"
-            sleep 60
+            echo "Gradle attempt $attempt failed; retrying in 90s"
+            sleep 90
           done
 
       - name: Verify release artifacts and calculate checksums
