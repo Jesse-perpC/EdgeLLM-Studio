@@ -38,12 +38,13 @@ android {
           ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
           ?.removePrefix("v")
         ?: "1.1.0"
-    val semanticCode = semanticVersion.split(".").let { parts ->
-      val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
-      val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
-      val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
-      major * 10000 + minor * 100 + patch
-    }
+    val semanticCode =
+      semanticVersion.split(".").let { parts ->
+        val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
+        val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+        val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+        major * 10000 + minor * 100 + patch
+      }
     versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: semanticCode
     versionName = semanticVersion
 

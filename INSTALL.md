@@ -58,8 +58,6 @@ server loads classes reflectively.
 
 ---
 
----
-
 ## Compute Backends
 
 The shipped APK is a **single variant**. There are no Gradle product flavors.
@@ -110,8 +108,8 @@ sdkmanager --channel=3 \
 # 6. Unit tests + static analysis
 ./gradlew testDebugUnitTest lintDebug ktlintCheck
 
-# 7. Confirm the GGUF JNI bridge is packaged
-unzip -l app/build/outputs/apk/debug/*.apk | grep libllama-android.so
+# 7. Confirm both GGUF JNI bridges are packaged
+unzip -l app/build/outputs/apk/debug/*.apk | grep -E 'libllama(-android|_jni)\.so'
 ```
 
 Requirements: JDK 21, Android SDK platform **37.0** (sdkmanager channel 3),
@@ -138,7 +136,7 @@ bridge.
 - `./gradlew assembleDebug lintDebug ktlintCheck testDebugUnitTest`
 - `./gradlew assembleRelease` with `ALLOW_DEBUG_SIGNED_RELEASE=true` (R8 dry run)
 - Rejects committed signing material and common hardcoded-secret patterns
-- Verifies the debug APK contains `libllama-android.so` for `arm64-v8a` and `x86_64`
+- Verifies the debug APK contains `libllama-android.so` and `libllama_jni.so` for `arm64-v8a` and `x86_64`
 - Uploads the debug APK and lint reports as artifacts
 
 **Release job** (tags `v*` only):

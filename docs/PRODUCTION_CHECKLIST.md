@@ -10,7 +10,7 @@ repository, not merely planned.
 - [x] CMake is wired through `externalNativeBuild` and builds
   `libllama-android.so` from the `llama.cpp` submodule.
 - [x] CI verifies the debug APK and release AAB contain `libllama-android.so`
-  for `arm64-v8a` and `x86_64`.
+  and `libllama_jni.so` for `arm64-v8a` and `x86_64`.
 - [x] R8 minification and resource shrinking enabled for release.
 - [x] `versionName` from `APP_VERSION_NAME` / Git tag; `versionCode` derived as
   `major * 10000 + minor * 100 + patch`.
@@ -22,9 +22,9 @@ repository, not merely planned.
 - [x] Release job builds both an APK and an AAB (`bundleRelease`).
 - [x] Release job rejects APKs signed with the Android debug certificate.
 - [x] CI rejects committed signing material and common hardcoded-secret patterns.
+- [x] CI runs a debug-signed `assembleRelease` R8 dry run on its x86_64
+  toolchain before the tag job.
 - [ ] Signed release APK/AAB produced by CI (requires signing secrets).
-- [ ] Full `assembleDebug` / `assembleRelease` verified on a glibc/x86_64
-  toolchain (the local sandbox is aarch64 and cannot run the x86_64 NDK).
 
 ## Secrets & Configuration
 
