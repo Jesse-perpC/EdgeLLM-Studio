@@ -273,7 +273,7 @@ jobs:
           grep -q 'lib/x86_64/libllama-android.so' /tmp/release-aab-contents.txt
           grep -q 'lib/arm64-v8a/libllama_jni.so' /tmp/release-aab-contents.txt
           grep -q 'lib/x86_64/libllama_jni.so' /tmp/release-aab-contents.txt
-          sha256sum dist/* > dist/SHA256SUMS.txt
+          sha256sum dist/*.apk dist/*.aab > dist/SHA256SUMS.txt
 
       - name: Upload release artifact
         if: steps.gate.outputs.ready == 'true'

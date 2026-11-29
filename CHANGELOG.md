@@ -34,7 +34,7 @@ All notable changes to EdgeLLM Studio are documented here. Versions follow
 - Llamatik is reachable from the navigation menu.
 - Share server no longer collides with EdgeLLM's own API server on 8080.
 
-## [1.0.99] — 2026-11-27
+## [1.0.99]
 
 - Previous public release. Debug-signed; build a signed release from current
   `main` before distributing.
