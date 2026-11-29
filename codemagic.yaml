@@ -48,7 +48,7 @@ workflows:
           set -euo pipefail
           SDKMGR="$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
-          "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.3.13750724" >/dev/null
+          "$SDKMGR" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" "ndk;27.3.13750724" >/dev/null
       - name: Prepare workspace
         script: |
           set -euo pipefail
@@ -68,7 +68,7 @@ workflows:
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
               ktlintCheck lintDebug testDebugUnitTest; then
               break
             fi
@@ -81,7 +81,7 @@ workflows:
           set -euo pipefail
           for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
               assembleDebug; then
               break
             fi
@@ -123,7 +123,7 @@ workflows:
           set -euo pipefail
           SDKMGR="$(command -v sdkmanager || echo "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager")"
           yes | "$SDKMGR" --licenses >/dev/null 2>&1 || true
-          "$SDKMGR" "platforms;android-36" "build-tools;36.0.0" "cmake;3.22.1" "ndk;27.3.13750724" >/dev/null
+          "$SDKMGR" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "cmake;3.22.1" "ndk;27.3.13750724" >/dev/null
       - name: Configure signing and assemble release APK
         script: |
           set -euo pipefail
@@ -144,7 +144,7 @@ workflows:
 
           for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
               ktlintCheck testDebugUnitTest; then
               break
             fi
@@ -154,7 +154,7 @@ workflows:
           done
           for attempt in 1 2 3 4 5; do
             if ./gradlew --no-daemon --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=1g" \
+              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
               assembleRelease; then
               break
             fi

@@ -18,7 +18,9 @@ concurrency:
 env:
   GRADLE_OPTS: "-Xmx6g -XX:MaxMetaspaceSize=2g -Dfile.encoding=UTF-8"
   BUILD_NUMBER: ${{ github.run_number }}
-  APP_VERSION_NAME: "1.0.${{ github.run_number }}"
+  # versionName/versionCode come from app/build.gradle.kts. On a tag build
+  # (GITHUB_REF_TYPE=tag) the version is taken from the tag name, e.g. v1.1.0
+  # becomes 1.1.0 / versionCode 10100.
 
 jobs:
   verify:
@@ -92,7 +94,26 @@ jobs:
             sleep 60
           done
 
-      - name: Verify GGUF native library is packaged
+      - name: Verify minified release build (debug-signed dry run)
+        shell: bash
+        env:
+          # CI-only: exercise R8/minification without publishing the artifact.
+          ALLOW_DEBUG_SIGNED_RELEASE: "true"
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew --no-daemon --stacktrace assembleRelease; then
+              exit 0
+            fi
+            if [[ "$attempt" -eq 3 ]]; then
+              echo "::error::Release (R8) build failed after $attempt attempts"
+              exit 1
+            fi
+            echo "Release attempt $attempt failed; retrying in 60s"
+            sleep 60
+          done
+
+      - name: Verify GGUF and Llamatik native libraries are packaged
         shell: bash
         run: |
           set -euo pipefail
@@ -101,6 +122,9 @@ jobs:
           unzip -l "$APK" | tee /tmp/debug-apk-contents.txt
           grep -q 'lib/arm64-v8a/libllama-android.so' /tmp/debug-apk-contents.txt
           grep -q 'lib/x86_64/libllama-android.so' /tmp/debug-apk-contents.txt
+          # Llamatik core AAR: llama/whisper/stable-diffusion JNI entry points.
+          grep -q 'lib/arm64-v8a/libllama_jni.so' /tmp/debug-apk-contents.txt
+          grep -q 'lib/x86_64/libllama_jni.so' /tmp/debug-apk-contents.txt
 
       - name: Upload lint report
         if: failure()
@@ -136,33 +160,40 @@ jobs:
       KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
       KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
     steps:
-      - name: Validate release signing secrets
+      - name: Check release signing secrets
+        id: gate
         shell: bash
         run: |
           set -euo pipefail
-          [[ -n "$RELEASE_KEYSTORE_BASE64" ]] || { echo "::error::Missing RELEASE_KEYSTORE_BASE64 secret"; exit 1; }
-          [[ -n "$STORE_PASSWORD" ]] || { echo "::error::Missing STORE_PASSWORD secret"; exit 1; }
-          [[ -n "$KEY_ALIAS" ]] || { echo "::error::Missing KEY_ALIAS secret"; exit 1; }
-          [[ -n "$KEY_PASSWORD" ]] || { echo "::error::Missing KEY_PASSWORD secret"; exit 1; }
+          if [[ -n "${RELEASE_KEYSTORE_BASE64:-}" && -n "${STORE_PASSWORD:-}" && -n "${KEY_ALIAS:-}" && -n "${KEY_PASSWORD:-}" ]]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Release signing secrets are incomplete; skipping the signed release. Configure RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD to publish."
+          fi
 
       - name: Checkout
+        if: steps.gate.outputs.ready == 'true'
         uses: actions/checkout@v4
         with:
           submodules: recursive
           fetch-depth: 1
 
       - name: Set up JDK 21
+        if: steps.gate.outputs.ready == 'true'
         uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
+        if: steps.gate.outputs.ready == 'true'
         uses: gradle/actions/setup-gradle@v4
         with:
           cache-disabled: true
 
       - name: Install required Android SDK packages
+        if: steps.gate.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -172,12 +203,13 @@ jobs:
           "$SDKMANAGER" --channel=3 "platforms;android-37.0" "build-tools;37.0.0" "ndk;27.3.13750724" "cmake;3.22.1"
 
       - name: Configure release signing
+        if: steps.gate.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
           printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release-upload-key.jks"
           test -s "$RUNNER_TEMP/release-upload-key.jks"
-          keytool -list -keystore "$RUNNER_TEMP/release-upload-key.jks"             -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
+          keytool -list -keystore "$RUNNER_TEMP/release-upload-key.jks" -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" >/dev/null
           {
             echo "KEYSTORE_PATH=$RUNNER_TEMP/release-upload-key.jks"
             echo "STORE_PASSWORD=$STORE_PASSWORD"
@@ -188,6 +220,7 @@ jobs:
           chmod +x ./gradlew
 
       - name: Build signed production CPU APK and AAB
+        if: steps.gate.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -206,6 +239,7 @@ jobs:
           done
 
       - name: Verify release artifacts and calculate checksums
+        if: steps.gate.outputs.ready == 'true'
         shell: bash
         run: |
           set -euo pipefail
@@ -237,9 +271,12 @@ jobs:
           unzip -l dist/*.aab | tee /tmp/release-aab-contents.txt
           grep -q 'lib/arm64-v8a/libllama-android.so' /tmp/release-aab-contents.txt
           grep -q 'lib/x86_64/libllama-android.so' /tmp/release-aab-contents.txt
+          grep -q 'lib/arm64-v8a/libllama_jni.so' /tmp/release-aab-contents.txt
+          grep -q 'lib/x86_64/libllama_jni.so' /tmp/release-aab-contents.txt
           sha256sum dist/* > dist/SHA256SUMS.txt
 
       - name: Upload release artifact
+        if: steps.gate.outputs.ready == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: EdgeLLM-release-${{ github.ref_name }}
@@ -248,6 +285,7 @@ jobs:
           retention-days: 30
 
       - name: Publish GitHub Release
+        if: steps.gate.outputs.ready == 'true'
         uses: softprops/action-gh-release@v2
         with:
           name: EdgeLLM Studio ${{ github.ref_name }}

@@ -28,9 +28,24 @@ android {
     applicationId = "com.aistudio.edgellm.qvmxrp"
     minSdk = 26
     targetSdk = 37
-    val buildNumber = (System.getenv("BUILD_NUMBER") ?: System.getenv("GITHUB_RUN_NUMBER"))?.toIntOrNull() ?: 1
-    versionCode = buildNumber
-    versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.$buildNumber"
+    // Semantic version. Tag builds (v1.2.3) inherit the tag name; branch and
+    // local builds use the default below. versionCode is derived from the
+    // version (major * 10000 + minor * 100 + patch) so it is deterministic and
+    // always increases for a new release.
+    val semanticVersion =
+      System.getenv("APP_VERSION_NAME")?.takeIf { it.isNotBlank() }
+        ?: System.getenv("GITHUB_REF_NAME")
+          ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
+          ?.removePrefix("v")
+        ?: "1.1.0"
+    val semanticCode = semanticVersion.split(".").let { parts ->
+      val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
+      val minor = parts.getOrNull(1)?.toIntOrNull() ?: 0
+      val patch = parts.getOrNull(2)?.toIntOrNull() ?: 0
+      major * 10000 + minor * 100 + patch
+    }
+    versionCode = System.getenv("APP_VERSION_CODE")?.toIntOrNull() ?: semanticCode
+    versionName = semanticVersion
 
     // Safety net when secrets plugin skips blank .env values
     buildConfigField("String", "GEMINI_API_KEY", "\"\"")

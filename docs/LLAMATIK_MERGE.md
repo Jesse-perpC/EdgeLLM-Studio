@@ -1,7 +1,8 @@
 # Llamatik merge status
 
-This branch adds Llamatik's SDK layer to EdgeLLM-Studio while keeping EdgeLLM's
-app, namespace, navigation and existing inference engines intact.
+EdgeLLM-Studio 1.1.0 includes Llamatik's SDK layer while keeping EdgeLLM's app,
+namespace, navigation and existing inference engines intact. The work was merged
+to `main` through PR #18.
 
 ## What is included
 
@@ -14,11 +15,15 @@ app, namespace, navigation and existing inference engines intact.
   - `:llamatik-network` — HTTP client, DTOs, mDNS discovery, remote routing
   - `:llamatik-server-lib` — Ktor `/v1` inference API and pairing
   - `:llamatik-host` — embedded LAN server and pairing approvals
-- Native inference via the published `com.llamatik:core:2.5.2` AAR, which bundles
-  the llama.cpp / whisper.cpp / stable-diffusion.cpp JNI libraries. Using the
-  published artifact avoids two conflicting `llama.cpp` pins in one APK.
-- A new **Llamatik** destination in EdgeLLM's UI (`LlamatikStudioScreen`) with
-  working panels for:
+- Native inference via the published `com.llamatik:core:2.5.2` AAR. Its
+  `libllama_jni.so` contains the llama.cpp, whisper.cpp and
+  stable-diffusion.cpp JNI entry points (image, video, multimodal, upscaling),
+  and the AAR also ships `libllama.so`, `libggml*.so`, `libwhisper.so`,
+  `libparakeet.so` and `libomp.so`. Using the published artifact avoids a second
+  source-level `llama.cpp` pin; EdgeLLM's own `libllama-android.so` is a separate
+  shared object, so the two engines do not share state.
+- A new **Llamatik** destination in EdgeLLM's navigation (`LlamatikStudioScreen`)
+  with working panels for:
   - GGUF chat streaming (`LlamaBridge`)
   - Whisper speech-to-text (`WhisperBridge`)
   - Stable Diffusion txt2img (`StableDiffusionBridge`)
@@ -28,7 +33,9 @@ app, namespace, navigation and existing inference engines intact.
   - Device text-to-speech (`TextToSpeech`)
   - Agent streaming with built-in tools (`Agent` DSL)
   - Embedding-based RAG over user-provided documents
-  - Share-device LAN server with pairing approval
+  - Share-device LAN server with pairing approval (port 8090)
+- Release R8 rules keep `com.llamatik.**` because the native layer resolves
+  callbacks by literal name and the Ktor server loads classes reflectively.
 
 ## Toolchain changes required
 
@@ -41,12 +48,14 @@ minSdk 26 / compileSdk 37, so the whole project was aligned:
 - Gradle heap 3 GB / metaspace 2 GB (Kotlin 2.4 compilation OOMed at 512 MB)
 - Maven Central access prefers `repo1.maven.org` because shared runner IPs get
   HTTP 429 from `repo.maven.apache.org`
+- Robolectric is pointed at `repo1.maven.org` for its runtime jars
 
 ## What is intentionally not ported
 
 - Llamatik's `:shared` Compose UI module (273 Kotlin files: chat history,
   companion mode, settings, news/WebView, localization in 12 languages) and
-  `:composeApp` entry points. EdgeLLM's own Compose UI remains.
+  `:composeApp` entry points. EdgeLLM's own Compose UI remains; the Llamatik
+  Engine Lab is a model-path-driven lab screen rather than a full chat product.
 - Building the three native submodules from source. The published `core` AAR
   provides the same bridges without adding a second `llama.cpp` checkout.
 - Model weights. They are not in Llamatik's repository; supply your own GGUF,
@@ -58,5 +67,5 @@ minSdk 26 / compileSdk 37, so the whole project was aligned:
 ## Verification
 
 `.github/workflows/build-apk.yml` runs `assembleDebug lintDebug ktlintCheck
-testDebugUnitTest` and verifies that `libllama-android.so` is packaged. The
-feature branch must be green before merging to `main`.
+testDebugUnitTest` and verifies that `libllama-android.so` is packaged. Tag
+builds additionally run the signed release job. `main` is green on this merge.

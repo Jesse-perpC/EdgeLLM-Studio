@@ -27,6 +27,7 @@ Areas of particular interest:
 - Model download integrity (checksum bypass, non-HTTPS sources).
 - Secrets embedded in the app, logs, or build artifacts.
 - Export/share paths that leak model data or user content.
+- Unauthorized access to the Llamatik LAN server (pairing bypass, admin endpoint exposure).
 
 ## Security Properties
 
@@ -34,6 +35,9 @@ Areas of particular interest:
   raw shell command requires explicit user approval before execution.
 - **Cleartext traffic denied** app-wide, except loopback (`localhost`,
   `127.0.0.1`, `::1`), which is used for local model servers.
+- **LAN sharing is opt-in and paired**: the embedded Llamatik server binds
+  `0.0.0.0:8090`, disables admin/model-loading endpoints, serves only text and
+  embeddings, and requires the user to approve each device in the UI.
 - **No bundled secrets**: Supabase/Stripe/AI credentials are read from
   configuration at runtime; the app ships no publishable/test keys.
 - **HTTPS-only model downloads**; catalog checksums are only enforced when a

@@ -16,8 +16,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -86,7 +86,7 @@ fun LlamatikStudioScreen() {
         )
         Spacer(Modifier.height(12.dp))
 
-        TabRow(selectedTabIndex = tab) {
+        ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
             tabs.forEachIndexed { index, title ->
                 Tab(selected = tab == index, onClick = { tab = index }, text = { Text(title) })
             }
@@ -275,7 +275,9 @@ fun LlamatikStudioScreen() {
         output.takeIf { it.isNotBlank() }?.let {
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
-        val bitmap = imageBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        val bitmap = remember(imageBytes) {
+            imageBytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        }
         bitmap?.let {
             Spacer(Modifier.height(12.dp))
             Image(it.asImageBitmap(), contentDescription = "Generated image", modifier = Modifier.fillMaxWidth())
@@ -375,6 +377,7 @@ private fun RagPanel(status: String, onRun: (String, String, String, String) -> 
 
 @Composable
 private fun ShareDevicePanel() {
+    val scope = rememberCoroutineScope()
     val store = remember {
         object : HostDeviceStore {
             private var devices: List<StoredDevice> = emptyList()
@@ -386,13 +389,47 @@ private fun ShareDevicePanel() {
     val state by server.state.collectAsState()
     val pending by server.pendingRequests.collectAsState()
     val devices by server.devices.collectAsState()
+    var genPath by remember { mutableStateOf("") }
+    var embedPath by remember { mutableStateOf("") }
+    var status by remember { mutableStateOf("") }
 
     Text("Share this device's loaded models over the local network", style = MaterialTheme.typography.bodyMedium)
+    Text(
+        "Starts on port 8090 so it does not collide with EdgeLLM's own API server on 8080.",
+        style = MaterialTheme.typography.bodySmall
+    )
     Spacer(Modifier.height(8.dp))
+    PathField("Generation GGUF to serve (blank = already loaded)", genPath) { genPath = it }
+    PathField("Embedding GGUF to serve (optional)", embedPath) { embedPath = it }
     Row {
-        Button(onClick = { server.start(HostConfig()) }) { Text("Start server") }
+        Button(
+            onClick = {
+                scope.launch {
+                    status = "Loading models…"
+                    val problem = withContext(Dispatchers.IO) {
+                        when {
+                            genPath.isNotBlank() && !LlamaBridge.initGenerateModel(genPath) ->
+                                "Could not load generation model: $genPath"
+                            embedPath.isNotBlank() && !LlamaBridge.initEmbedModel(embedPath) ->
+                                "Could not load embedding model: $embedPath"
+                            else -> null
+                        }
+                    }
+                    if (problem != null) {
+                        status = problem
+                        return@launch
+                    }
+                    server.setLoadedModels(genPath.ifBlank { null }, embedPath.ifBlank { null })
+                    server.start(HostConfig(port = 8090))
+                    status = "Starting server on port 8090"
+                }
+            }
+        ) { Text("Load & start") }
         Spacer(Modifier.width(8.dp))
         Button(onClick = { server.stop() }) { Text("Stop") }
+    }
+    if (status.isNotBlank()) {
+        Text(status, style = MaterialTheme.typography.bodySmall)
     }
     Text("State: $state", style = MaterialTheme.typography.bodySmall)
     Text("Approved devices: ${devices.size}", style = MaterialTheme.typography.bodySmall)
@@ -403,16 +440,30 @@ private fun ShareDevicePanel() {
             Button(onClick = { server.deny(request.id) }) { Text("Deny") }
         }
     }
+    devices.forEach { device ->
+        Row {
+            Text(device.name, modifier = Modifier.weight(1f))
+            Button(onClick = { server.revoke(device.clientId) }) { Text("Revoke") }
+        }
+    }
 }
 
 @Composable
 private fun VoicePanel() {
     val context = LocalContext.current
     var text by remember { mutableStateOf("Hello from EdgeLLM and Llamatik.") }
-    val tts = remember { TextToSpeech(context) { } }
+    var ready by remember { mutableStateOf(false) }
+    val tts = remember {
+        TextToSpeech(context) { initStatus ->
+            ready = initStatus == TextToSpeech.SUCCESS
+        }
+    }
     DisposableEffect(tts) { onDispose { tts.shutdown() } }
     PathField("Text to speak", text) { text = it }
-    Button(onClick = { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "llamatik-tts") }) { Text("Speak on device") }
+    Button(
+        onClick = { tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "llamatik-tts") },
+        enabled = ready
+    ) { Text(if (ready) "Speak on device" else "Initializing TTS…") }
 }
 
 @Composable

@@ -12,8 +12,13 @@ repository, not merely planned.
 - [x] CI verifies the debug APK and release AAB contain `libllama-android.so`
   for `arm64-v8a` and `x86_64`.
 - [x] R8 minification and resource shrinking enabled for release.
-- [x] `versionCode` derived from the CI run number; `versionName` from the build.
+- [x] `versionName` from `APP_VERSION_NAME` / Git tag; `versionCode` derived as
+  `major * 10000 + minor * 100 + patch`.
 - [x] CI verifies debug/release builds, lint, ktlint, and unit tests.
+- [x] Five Llamatik SDK modules compile and are packaged in the APK.
+- [x] R8 keep rules protect Llamatik JNI callbacks and the embedded Ktor server.
+- [ ] Release APK built with R8 and smoke-tested on a physical device (the tag
+  job requires the signing secrets to be configured).
 - [x] Release job builds both an APK and an AAB (`bundleRelease`).
 - [x] Release job rejects APKs signed with the Android debug certificate.
 - [x] CI rejects committed signing material and common hardcoded-secret patterns.
@@ -36,6 +41,8 @@ repository, not merely planned.
 - [x] Model downloads restricted to HTTPS.
 - [x] Ollama CORS disabled by default.
 - [x] Model catalog placeholder checksums removed (blank = unverified).
+- [x] Llamatik LAN server binds port 8090, disables admin endpoints, and
+  requires per-device pairing approval.
 
 ## Agent & Shell Security
 
@@ -63,3 +70,5 @@ repository, not merely planned.
 - [x] Coverage for the approval gate (approve / deny paths).
 - [x] Coverage for the shell timeout, blocklist, and output paths.
 - [ ] Physical-device coverage for GGUF, ONNX, MediaPipe, Vulkan, and AICore.
+- [ ] Physical-device smoke test for the Llamatik panels (chat, Whisper, SD,
+  VLM, embeddings, video, agent, RAG, LAN share).

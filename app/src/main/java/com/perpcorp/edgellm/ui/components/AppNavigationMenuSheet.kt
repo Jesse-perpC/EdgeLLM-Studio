@@ -282,6 +282,14 @@ fun AppNavigationMenuSheet(
                             badgeColor = Color(0xFF8B5CF6)
                         ),
                         NavMenuItem(
+                            destination = AppDestination.LLAMATIK,
+                            title = "Llamatik Engine Lab",
+                            subtitle = "llama.cpp, Whisper STT, Stable Diffusion, VLM, agents, RAG & LAN share",
+                            icon = Icons.Default.Memory,
+                            badge = "NEW",
+                            badgeColor = Color(0xFF10B981)
+                        ),
+                        NavMenuItem(
                             destination = AppDestination.RAG_DEBUG,
                             title = "RAG Knowledge & Chunk Debugger",
                             subtitle = "Semantic document vectors, cosine similarity inspector",

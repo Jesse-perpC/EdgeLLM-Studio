@@ -61,6 +61,14 @@
     native <methods>;
 }
 
+# Llamatik core and SDK. The native layer resolves Java callbacks (GenStream,
+# progress adapters) and JNI entry points by literal name, and the embedded
+# Ktor server loads route/engine classes reflectively. Keep the whole tree so
+# a minified release build behaves exactly like debug.
+-keep class com.llamatik.** { *; }
+-keepclassmembers class com.llamatik.** { *; }
+-dontwarn com.llamatik.**
+
 # BuildConfig is read reflectively by BillingRepository; keep its fields.
 -keep class com.perpcorp.edgellm.BuildConfig { *; }
 
