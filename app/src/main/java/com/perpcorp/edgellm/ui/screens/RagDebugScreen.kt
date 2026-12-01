@@ -74,6 +74,7 @@ fun RagDebugScreen(
 ) {
     val clipboardManager = LocalClipboardManager.current
     val knowledgeDocs = viewModel.sampleKnowledgeDocs
+    val recalledContext by viewModel.lastRecalledContext.collectAsState()
 
     var testQuery by remember { mutableStateOf("system security and air-gapped encryption parameters") }
     var similarityThreshold by remember { mutableFloatStateOf(0.65f) }
@@ -228,7 +229,44 @@ fun RagDebugScreen(
             }
         }
 
-        // 2. Interactive Test Query Input
+        // 2. Recalls from the last generation — what the retriever actually fed the model
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "Last Generation Recalls",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    if (recalledContext.isEmpty()) {
+                        Text(
+                            text = "No recalls recorded yet. Send a chat message with a knowledge document attached to see the chunks the retriever fed the model.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        recalledContext.forEach { recall ->
+                            Text(
+                                text = "• $recall",
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                maxLines = 4,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Interactive Test Query Input
         item {
             Column {
                 Text(

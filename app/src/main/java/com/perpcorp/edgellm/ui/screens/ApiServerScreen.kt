@@ -111,6 +111,11 @@ fun ApiServerScreen(
     var selectedSnippetTab by remember { mutableStateOf(CodeSnippetTab.CURL) }
     var pingTestResult by remember { mutableStateOf<String?>(null) }
     var isPinging by remember { mutableStateOf(false) }
+    var sandboxEndpoint by remember { mutableStateOf("/api/version") }
+    var sandboxMethod by remember { mutableStateOf("GET") }
+    var sandboxBody by remember { mutableStateOf("") }
+    var sandboxResult by remember { mutableStateOf<String?>(null) }
+    var isSandboxRunning by remember { mutableStateOf(false) }
 
     // Pulsing animation for active online status
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
@@ -395,6 +400,97 @@ fun ApiServerScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 fontFamily = FontFamily.Monospace,
                                 color = if (result.startsWith("✓")) Color(0xFF10B981) else MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(8.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Request Sandbox — sends a real request to the running server on localhost
+        item {
+            Card(
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)),
+                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        text = "Request Sandbox",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Send a request to the running server and inspect the raw response.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = sandboxEndpoint,
+                            onValueChange = { sandboxEndpoint = it },
+                            label = { Text("Endpoint") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sandbox_endpoint_input")
+                        )
+                        OutlinedTextField(
+                            value = sandboxMethod,
+                            onValueChange = { sandboxMethod = it.uppercase() },
+                            label = { Text("Method") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .width(104.dp)
+                                .testTag("sandbox_method_input")
+                        )
+                    }
+                    OutlinedTextField(
+                        value = sandboxBody,
+                        onValueChange = { sandboxBody = it },
+                        label = { Text("JSON Body (POST/PUT)") },
+                        minLines = 2,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sandbox_body_input")
+                    )
+                    Button(
+                        onClick = {
+                            isSandboxRunning = true
+                            viewModel.executeApiSandboxRequest(
+                                endpoint = sandboxEndpoint,
+                                method = sandboxMethod,
+                                body = sandboxBody.ifBlank { null }
+                            ) { code, body, latency ->
+                                isSandboxRunning = false
+                                sandboxResult = "HTTP $code (${latency}ms)\n$body"
+                            }
+                        },
+                        enabled = stats.isRunning && !isSandboxRunning,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("sandbox_send_btn")
+                    ) {
+                        Text(if (isSandboxRunning) "Sending..." else "Send Request", fontSize = 12.sp)
+                    }
+                    sandboxResult?.let { result ->
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = result,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
                                 modifier = Modifier.padding(8.dp)
                             )
                         }

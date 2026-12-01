@@ -1208,19 +1208,35 @@ fun ModelArenaScreen(
                                     )
                                 }
 
-                                Button(
-                                    onClick = { viewModel.runHardwareBenchmark() },
-                                    enabled = !benchmarkState.isRunning,
-                                    shape = RoundedCornerShape(10.dp)
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    if (benchmarkState.isRunning) {
-                                        CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Text("Running...", fontSize = 12.sp)
-                                    } else {
-                                        Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text("Run Gauntlet", fontSize = 12.sp)
+                                    if (benchmarkState.results.isNotEmpty() && !benchmarkState.isRunning) {
+                                        OutlinedButton(
+                                            onClick = { viewModel.resetBenchmark() },
+                                            shape = RoundedCornerShape(10.dp),
+                                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)
+                                        ) {
+                                            Icon(Icons.Default.Refresh, contentDescription = "Reset benchmark", modifier = Modifier.size(14.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Reset", fontSize = 12.sp)
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { viewModel.runHardwareBenchmark() },
+                                        enabled = !benchmarkState.isRunning,
+                                        shape = RoundedCornerShape(10.dp)
+                                    ) {
+                                        if (benchmarkState.isRunning) {
+                                            CircularProgressIndicator(modifier = Modifier.size(14.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp)
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text("Running...", fontSize = 12.sp)
+                                        } else {
+                                            Icon(Icons.Default.Speed, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(4.dp))
+                                            Text("Run Gauntlet", fontSize = 12.sp)
+                                        }
                                     }
                                 }
                             }
