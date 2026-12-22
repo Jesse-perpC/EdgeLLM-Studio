@@ -1761,6 +1761,16 @@ fun InferenceScreen(
                         onValueChange = { viewModel.setSpeechRate(it) },
                         valueRange = 0.5f..2.0f
                     )
+
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = { viewModel.clearPrefixCache() },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Clear Prefix / KV Cache")
+                    }
                 }
             },
             confirmButton = {

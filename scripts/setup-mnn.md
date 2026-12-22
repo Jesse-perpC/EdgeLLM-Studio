@@ -82,7 +82,7 @@ Streaming works by passing a custom `std::ostream` to `response()`, so a
    `nativeCreate / nativeLoad / nativeGenerate / nativeCancel / nativeDestroy`.
 
 5. Replace the `MNN_LLM` branch in `LocalInferenceEngine.kt` with a call to that
-   binding, and delete `AlibabaMnnEngine.kt`'s `delay()`-driven stand-in.
+   binding.
 
 Until then the branch emits an explicit unavailable result. It deliberately does
 **not** fall back to synthesized text.

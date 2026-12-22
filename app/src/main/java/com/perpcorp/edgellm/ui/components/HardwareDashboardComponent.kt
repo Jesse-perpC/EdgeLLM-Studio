@@ -28,6 +28,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.perpcorp.edgellm.data.model.ComputeBackend
+import kotlin.math.roundToInt
 import com.perpcorp.edgellm.ui.MainViewModel
 import java.util.Locale
 
@@ -113,7 +115,8 @@ fun HardwareDashboardComponent(
             enableAttentionSinks = accelerationSettings.enableAttentionSinksStreamingLLM,
             onToggleAttentionSinks = { viewModel.toggleAttentionSinksStreamingLLM() },
             draftModelName = "SmolLM 360M Draft",
-            lookaheadK = accelerationSettings.speculativeLookaheadTokens
+            lookaheadK = accelerationSettings.speculativeLookaheadTokens,
+            onLookaheadChange = { viewModel.setSpeculativeLookahead(it) }
         )
 
         // Memory Consumption Breakdown Chart
@@ -289,6 +292,7 @@ fun SpeculativeAndAttentionSinkPanel(
     onToggleAttentionSinks: () -> Unit,
     draftModelName: String,
     lookaheadK: Int,
+    onLookaheadChange: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Card(
@@ -387,6 +391,31 @@ fun SpeculativeAndAttentionSinkPanel(
                     style = MaterialTheme.typography.bodySmall,
                     fontSize = 10.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Draft lookahead (K)",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp
+                    )
+                    Text(
+                        text = "$lookaheadK tokens",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF10B981)
+                    )
+                }
+                Slider(
+                    value = lookaheadK.toFloat(),
+                    onValueChange = { onLookaheadChange(it.roundToInt()) },
+                    valueRange = 1f..8f,
+                    steps = 6,
+                    modifier = Modifier.testTag("speculative_lookahead_slider")
                 )
             }
         }
