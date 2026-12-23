@@ -18,8 +18,14 @@ CPP_DIR="$PROJECT_ROOT/app/src/main/cpp"
 # between revisions (llama_load_model_from_file -> llama_model_load_from_file,
 # llama_sampler_init_grammar_lazy -> _lazy_patterns, and so on), and
 # app/src/main/cpp/llama-android.cpp is written against these exact symbols.
+#
+# The 2026-12-22 main HEAD is the earliest pin that understands every
+# architecture in the model catalog: Qwen3.5, Gemma 4 (E2B/E4B), Liquid LFM2.5,
+# OpenBMB MiniCPM5 and the Qwen4 35B-A3B MoE. Anything older (including the
+# previous 2025-08 pin) rejects those GGUF files at load time.
 LLAMA_CPP_REPO="https://github.com/ggml-org/llama.cpp.git"
-LLAMA_CPP_COMMIT="8df332de1b7d036952631ef9d0a25d8aa60aeea3"
+LLAMA_CPP_COMMIT="e251ff1fd3fb062bd2c7dda9d0c228039f1b06b8"
+LLAMA_CPP_PIN_DATE="2026-12-22"
 
 echo "=== EdgeLLM Studio: llama.cpp Native Android Setup ==="
 echo "Project root : $PROJECT_ROOT"
@@ -61,7 +67,7 @@ echo "JNI sources verified."
 # These are the exact symbols llama-android.cpp calls; if a future pin moves
 # them, fail here rather than at link time.
 missing=0
-for sym in "llama_model_load_from_file" "llama_init_from_model" "llama_sampler_init_grammar" "llama_sampler_init_greedy" "llama_memory_clear" "ggml_backend_load_all"; do
+for sym in "llama_model_load_from_file" "llama_init_from_model" "llama_sampler_init_grammar" "llama_sampler_init_greedy" "llama_memory_clear" "llama_batch_ext_init" "llama_batch_ext_add_token" "llama_process" "ggml_backend_load_all"; do
     if ! grep -qrq "$sym" "$LLAMA_DIR/include" "$LLAMA_DIR/ggml/include" 2>/dev/null; then
         echo "WARNING: symbol '$sym' not found in llama.cpp public headers." >&2
         echo "         The pinned commit may have renamed it. Check llama-android.cpp." >&2
@@ -93,5 +99,7 @@ Backend notes (see app/src/main/cpp/CMakeLists.txt):
             Enable with: -DEDGELLM_GPU_VULKAN=ON
   * Hexagon needs a licensed Hexagon SDK and an HTP signing certificate.
             Enable with: -DEDGELLM_NPU_HEXAGON=ON
+  * From Gradle, the same flags are forwarded (and BuildConfig keeps in sync):
+        EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease
 
 EOF

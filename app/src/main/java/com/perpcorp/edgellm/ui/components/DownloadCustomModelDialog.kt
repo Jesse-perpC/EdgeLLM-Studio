@@ -202,16 +202,16 @@ fun DownloadCustomModelDialog(
                         label = { Text("DeepSeek R1 1.5B (GGUF)", fontSize = 11.sp) }
                     )
                     FilterChip(
-                        selected = modelName == "Gemma-2-2B-LiteRT",
+                        selected = modelName == "Gemma-2-2B-GGUF",
                         onClick = {
-                            modelName = "Gemma-2-2B-LiteRT"
-                            downloadUrl = "https://storage.googleapis.com/kaggle-models/google/gemma/tflite/gemma-2b-it-cpu-int8.bin"
-                            selectedFormat = ModelFormat.TFLITE
+                            modelName = "Gemma-2-2B-GGUF"
+                            downloadUrl = "https://huggingface.co/bartowski/gemma-2-2b-it-GGUF/resolve/main/gemma-2-2b-it-Q4_K_M.gguf"
+                            selectedFormat = ModelFormat.GGUF
                             parameterCount = "2.0B"
-                            quantization = "INT8"
-                            fileSizeMbText = "1450"
+                            quantization = "Q4_K_M"
+                            fileSizeMbText = "1629"
                         },
-                        label = { Text("Gemma 2B (LiteRT)", fontSize = 11.sp) }
+                        label = { Text("Gemma 2 2B (GGUF)", fontSize = 11.sp) }
                     )
                     FilterChip(
                         selected = modelName == "All-MiniLM-L6-v2-ONNX",

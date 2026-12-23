@@ -306,24 +306,13 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
         val (responseText, backendUsed, isOfflineFallback) =
             Triple(honestFailure, "Unavailable", true)
 
-        val specResult = if (!isOfflineFallback &&
-            (settings.enableSpeculativeDecoding || isTurbo)) {
-            SpeculativeDecodingEngine.evaluateSpeculativeBatch(
-                draftModel = null,
-                targetModel = model,
-                lookaheadK = if (isTurbo) (settings.speculativeLookaheadTokens + 2).coerceAtMost(8) else settings.speculativeLookaheadTokens,
-                temperature = params.temperature,
-                isTurboBoost = isTurbo
-            )
-        } else null
-
-        val speedupMultiplier = specResult?.metrics?.effectiveSpeedupMultiplier ?: 1.0f
-        val kvProfile = if (!isOfflineFallback && settings.enableAttentionSinksStreamingLLM) {
-            AttentionSinkManager.calculateCacheProfile(
-                totalTurnTokens = promptTokens + 280,
-                windowSize = settings.streamingLlmWindowTokens
-            )
-        } else null
+        // This path is the offline fallback: no engine produced a response,
+        // so there is nothing to measure — speculative speedup and KV-cache
+        // savings are reported honestly as their no-op values. Neither
+        // feature is wired into the GGUF backend in this build; the
+        // previous version simulated acceptance rates and speedups with a
+        // dice roll, and that fabricated telemetry is gone.
+        val speedupMultiplier = 1.0f
 
         val effectiveTurbo = isTurbo && !isOfflineFallback
         val effectivePrefixHit = isPrefixHit && !isOfflineFallback
@@ -363,8 +352,8 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
                     isComplete = false,
                     backendUsed = backendUsed,
                     speculativeSpeedup = speedupMultiplier,
-                    speculativeAcceptedTokens = specResult?.acceptedTokensThisPass ?: 0,
-                    kvCacheSavedPercent = kvProfile?.compressionRatioPercent ?: 0f,
+                    speculativeAcceptedTokens = 0,
+                    kvCacheSavedPercent = 0f,
                     isPrefixCacheHit = effectivePrefixHit,
                     isTurboBoost = effectiveTurbo,
                     samplerName = "Min-P (${params.minP})",
@@ -386,8 +375,8 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
                 isComplete = true,
                 backendUsed = backendUsed,
                 speculativeSpeedup = speedupMultiplier,
-                speculativeAcceptedTokens = specResult?.acceptedTokensThisPass ?: 0,
-                kvCacheSavedPercent = kvProfile?.compressionRatioPercent ?: 0f,
+                speculativeAcceptedTokens = 0,
+                kvCacheSavedPercent = 0f,
                 isPrefixCacheHit = effectivePrefixHit,
                 isTurboBoost = effectiveTurbo,
                 samplerName = "Min-P (${params.minP})",

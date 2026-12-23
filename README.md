@@ -1,6 +1,6 @@
 # EdgeLLM Studio
 
-**Version 1.1.0** — an Android on-device AI runtime that combines EdgeLLM's
+**Version 1.2.0** — an Android on-device AI runtime that combines EdgeLLM's
 multi-engine inference stack with the [Llamatik](https://github.com/llamatik/Llamatik)
 SDK: llama.cpp, whisper.cpp, stable-diffusion.cpp, vision models, embeddings,
 agents, RAG and a local-network model server.
@@ -8,6 +8,51 @@ agents, RAG and a local-network model server.
 Everything runs on the device. Cloud features (Gemini assist, model downloads,
 Stripe checkout, Telegram/SSH bridges) are opt-in and are not part of the
 offline path.
+
+## What is new in 1.2.0
+
+- **27-entry model catalog with every URL verified live** — Qwen3.5
+  (0.8B/2B/4B), Gemma 4 (E2B/E4B), LiquidAI LFM2.5-2.6B, MiniCPM5 (1B/2B),
+  Qwen3 0.6B, Qwen2-VL 2B with its vision-projector sidecar, plus two
+  abliterated ("uncensored") models and Qwen4 35B-A3B as an import-only
+  entry.
+- **Fabricated telemetry removed.** The speculative-decoding engine no
+  longer simulates speedups with a dice roll; URL-less catalog entries
+  (system/import-only) are reported plainly instead of fetching an empty
+  URL.
+- **Build-flag desync fixed:** `EDGELLM_GPU_VULKAN` / `EDGELLM_GPU_OPENCL`
+  / `EDGELLM_NPU_HEXAGON` environment variables now reach CMake, and
+  `BuildConfig.GGML_VULKAN_COMPILED` is computed from the same value.
+- **llama.cpp submodule bumped to 2026-12-22 main** so the newest model
+  architectures (Qwen3.5, Gemma 4, LFM2.5, MiniCPM5, Qwen4-MoE) load.
+
+See [`CHANGELOG.md`](CHANGELOG.md) for the full list, including the seven
+broken catalog URLs that were fixed, and the earlier
+[1.1.0 notes](#what-is-new-in-110).
+
+## Model catalog
+
+`ModelDownloadManager` seeds the catalog from `initialModels` in
+`app/src/main/java/com/perpcorp/edgellm/engine/ModelDownloadManager.kt`.
+Every `downloadUrl` there was checked with a live HTTP request on
+2026-12-22 (Hugging Face Xet-stored files: the real byte count is the
+`x-linked-size` response header of `/resolve/main/<file>`). Highlights:
+
+| Class | Entry | Notes |
+|:--|:--|:--|
+| Sub-1B | Qwen3.5 0.8B, Qwen3 0.6B, MiniCPM5 1B, SmolLM2 360M, Dolphin Llama-3.1-1B | smallest realistic chat models; 0.8B/0.6B run on any modern phone |
+| ~1–2B | Llama 3.2 1B, Gemma 3 1B, BitNet b1.58 2B (ternary), Qwen2.5 1.5B, Gemma 2 2B, MiniCPM5 2B, LFM2.5 2.6B | the main mobile class; LFM2.5 tops the Dec-2026 mobile benchmark |
+| 3–5B | Qwen3.5 4B, Gemma 4 E2B/E4B, Phi-2 2.7B, Phi-3 Mini 3.8B | 8GB+ RAM phones or a GPU-offloaded build |
+| Vision | Qwen2-VL 2B + mmproj projector (separate entry) | the vision panel needs **both** files |
+| Uncensored | Dolphin 3.0 Llama-3.1-1B abliterated, Huihui Gemma 3n E2B abliterated | refusal layer removed; use responsibly |
+| Import-only | Qwen4 35B-A3B (MoE, 3-part ~32.9 GB split) | fetch the three parts from `ggml-org/Qwen4-35B-A3B-GGUF`, keep the split names, import the folder; load part 1. 32GB+ RAM / GPU / NPU only |
+| System | Gemini Nano via Android AICore | no download; the app probes AICore and reports honestly when it is absent |
+
+The catalog ships GGUF builds for everything. The old MediaPipe/TFLite
+`.bin` entries pointed at dead Google storage buckets and are gone; you can
+still **import** `.task`/`.tflite`/`.onnx` files through the folder import,
+and the MNN-LLM runtime is intentionally **not** linked (the engine says so
+outright instead of simulating a run).
 
 ## What is new in 1.1.0
 
@@ -93,8 +138,18 @@ unzip -l app/build/outputs/apk/debug/*.apk | grep libllama-android.so
 
 The application ID is `com.aistudio.edgellm.qvmxrp`; the source namespace is
 `com.perpcorp.edgellm`. The shipped APK is a single variant (no `cpu`/`vulkan`
-product flavors); GGUF uses the ARM NEON backend by default. Vulkan is an opt-in
-CMake flag (`EDGELLM_GPU_VULKAN`), not a separate APK. The APK must contain
+product flavors); GGUF uses the ARM NEON backend by default. GPU/NPU backends
+are opt-in build flags, not separate APKs:
+
+```bash
+EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease   # also flips BuildConfig.GGML_VULKAN_COMPILED
+EDGELLM_GPU_OPENCL=true ./gradlew assembleDebug     # needs an OpenCL ICD for the target GPU
+EDGELLM_NPU_HEXAGON=true ./gradlew assembleRelease  # needs the licensed Hexagon SDK
+```
+
+The same environment value that reaches CMake is the one computed into
+`BuildConfig.GGML_VULKAN_COMPILED`, so the Java layer and the linked `.so`
+cannot disagree about GPU support. The APK must contain
 `libllama-android.so`; otherwise EdgeLLM's own GGUF engine reports an
 `UnsatisfiedLinkError`. See [`INSTALL.md`](INSTALL.md) for details.
 
@@ -132,7 +187,7 @@ used for a published artifact. The release workflow verifies the APK signer and
 refuses debug certificates. See [`docs/PRODUCTION_CHECKLIST.md`](docs/PRODUCTION_CHECKLIST.md).
 
 Versioning: `versionName` comes from `APP_VERSION_NAME`, then the Git tag on tag
-builds, then the `1.1.0` default. `versionCode` is
+builds, then the `1.2.0` default. `versionCode` is
 `major * 10000 + minor * 100 + patch` (1.1.0 → 10100), so every semantic release
 increases monotonically.
 

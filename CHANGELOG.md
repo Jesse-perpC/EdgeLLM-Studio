@@ -3,6 +3,83 @@
 All notable changes to EdgeLLM Studio are documented here. Versions follow
 `MAJOR.MINOR.PATCH`; `versionCode = major * 10000 + minor * 100 + patch`.
 
+## [1.2.0] — 2026-12-22
+
+### Added
+
+- **Model catalog (27 entries), every download URL verified live on
+  2026-12-22.** New generations:
+  - Qwen3.5 small series: 0.8B / 2B / 4B (`unsloth/Qwen3.5-*-GGUF`, Q4_K_M).
+  - Google Gemma 4 mobile pair: E2B and E4B
+    (`bartowski/google_gemma-4-{E2B,E4B}-it-GGUF`, Q4_K_M).
+  - LiquidAI LFM2.5-2.6B — top of the December 2026 Artificial Analysis
+    mobile-device benchmark.
+  - OpenBMB MiniCPM5 1B / 2B (Q4_K_M).
+  - Qwen3 0.6B and Qwen2-VL 2B (+ its vision-projector mmproj sidecar, so
+    the vision panel has a working pair).
+- **Uncensored models:** Dolphin 3.0 Llama-3.1-1B abliterated and Huihui
+  Gemma 3n E2B abliterated. Descriptions state plainly what an abliterated
+  model is; they are research/creative tools, not a content filter.
+- **Qwen4 35B-A3B (MoE) as an import-only entry.** The only open-weight
+  Qwen4 model (December 2026, Apache 2.0, ~3B active of 35B). Its Q4_K_M
+  GGUF is a 3-part, ~32.9 GB split that the single-URL downloader cannot
+  fetch, so the entry ships with no download URL: the description points at
+  `ggml-org/Qwen4-35B-A3B-GGUF` and the folder-import path. The download
+  button for URL-less entries now reports "import-only / system model"
+  instead of fetching an empty URL.
+
+### Fixed
+
+- **Seven broken catalog URLs.** `HuggingFaceTB/SmolLM-360M` (gated →
+  401) now ships the ungated `SmolLM2-360M` Q8_0; `google/gemma-3-1b`
+  (gated) now points at the `ggml-org` mirror; the 1.58-bit BitNet entry
+  now points at a real IQ2_BN ternary 2B 4T file; the dead
+  `storage.googleapis.com` TFLite/MediaPipe `.bin` entries (403/404
+  buckets) were replaced with the GGUF builds of the same models, which
+  run on the real llama.cpp engine; `model.onnx`/`Llama-3.2-1B`/
+  `TinyLlama`/`Qwen2.5-0.5B` file sizes corrected to the verified byte
+  counts.
+- **Fabricated speculative-decoding telemetry removed.**
+  `SpeculativeDecodingEngine` no longer rolls dice
+  (`kotlin.random.Random`) to invent acceptance rates and 2.2–3.85x
+  speedup multipliers. It now returns honestly zeroed metrics with a 1.0
+  multiplier, and the offline-fallback path in `LocalInferenceEngine`
+  stopped invoking it with a simulated KV-cache savings profile. No
+  feature in this build reports numbers it did not measure.
+- **MNN catalog entries rewired.** `qwen25-15b-mnn` and `qwen2-vl-mnn`
+  pointed at a non-existent `Alibaba-MNN` org (404) and a runtime that is
+  not linked into this build. They are now plain GGUF entries with live
+  URLs that actually run on `libllama-android.so`. The MNN-LLM runtime
+  remains explicitly unlinked and the engine reports that honestly.
+- **Gradle↔CMake↔BuildConfig desync.** `GGML_VULKAN_COMPILED` was
+  hardcoded `false` in Gradle while `CMakeLists.txt` exposes
+  `EDGELLM_GPU_OPENCL` / `EDGELLM_GPU_VULKAN` / `EDGELLM_NPU_HEXAGON`
+  options that Gradle never forwarded. All three are now forwarded from
+  environment variables, and `GGML_VULKAN_COMPILED` is computed from the
+  same value that reaches CMake — a Vulkan-offloaded `.so` can no longer
+  claim CPU-only (or vice versa) in Java. Usage:
+  `EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease`.
+- **llama.cpp pin bumped** from 2025-08 `8df332de` to 2026-12-22 main
+  `e251ff1` so the new catalog architectures (Qwen3.5, Gemma 4, LFM2.5,
+  MiniCPM5, Qwen4-MoE) actually load. `llama-android.cpp` was re-checked
+  against the new public headers (host compile + smoke test, see
+  "Host-Side Verification Without a Device" in INSTALL.md);
+  `scripts/setup-llama-cpp.sh` pins the same
+  commit and prints the pin date.
+- **JNI bridge migrated to the ext-batch API.** At the new pin the old
+  `llama_batch` / `llama_decode` pair is deprecated, so the prefill and
+  decode loops in `llama-android.cpp` now use `llama_batch_ext_init` +
+  `llama_process(LLAMA_PROCESS_TYPE_DECODE)`, the same shape upstream's
+  `examples/simple` uses. The host compile is warning-free at `-Wall`
+  and the host smoke test (load Qwen3.5 0.8B GGUF, apply the model's
+  chat template, prefill, sample, decode) prints `SMOKE-TEST OK` with
+  real generated text.
+
+### Changed
+
+- Default `versionName` is now `1.2.0` (tag builds still inherit the Git
+  tag name).
+
 ## [1.1.0] — 2026-11-29
 
 ### Added

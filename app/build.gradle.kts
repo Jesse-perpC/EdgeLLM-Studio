@@ -37,7 +37,7 @@ android {
         ?: System.getenv("GITHUB_REF_NAME")
           ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
           ?.removePrefix("v")
-        ?: "1.1.0"
+        ?: "1.2.0"
     val semanticCode =
       semanticVersion.split(".").let { parts ->
         val major = parts.getOrNull(0)?.toIntOrNull() ?: 1
@@ -50,7 +50,12 @@ android {
 
     // Safety net when secrets plugin skips blank .env values
     buildConfigField("String", "GEMINI_API_KEY", "\"\"")
-    buildConfigField("boolean", "GGML_VULKAN_COMPILED", "false")
+    // Derived from the same EDGELLM_GPU_VULKAN env var that is passed to
+    // CMake below (see nativeGpuArgs), so a Vulkan-offloaded .so can never
+    // claim CPU-only in BuildConfig or vice versa. Default is the honest
+    // one: a stock-NDK build has no Vulkan backend linked.
+    val ggmlVulkanCompiled = (System.getenv("EDGELLM_GPU_VULKAN") ?: "false").toBoolean()
+    buildConfigField("boolean", "GGML_VULKAN_COMPILED", ggmlVulkanCompiled.toString())
     buildConfigField("String", "FLAVOR", "\"standard\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -114,10 +119,25 @@ android {
   // a loud CMake error (see src/main/cpp/CMakeLists.txt), never a silently
   // GGUF-disabled APK. Skipping CMake here also made the CI .so checks pass a
   // build that could not run any GGUF model.
+  // GPU/NPU backends are OFF by default (see src/main/cpp/CMakeLists.txt):
+  // a stock NDK cannot build them. Opt in per build with env vars, e.g.
+  //   EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease
+  // The values are normalized to true/false here so the same booleans that
+  // reach CMake are exactly the ones computed into BuildConfig above — the
+  // flag can never desync between native and Java.
+  val nativeGpuArgs = listOf(
+    "EDGELLM_GPU_OPENCL" to "EDGELLM_GPU_OPENCL",
+    "EDGELLM_GPU_VULKAN" to "EDGELLM_GPU_VULKAN",
+    "EDGELLM_NPU_HEXAGON" to "EDGELLM_NPU_HEXAGON"
+  ).map { (option, envVar) ->
+    "-D$option=" + (System.getenv(envVar) ?: "false").toBoolean()
+  }
+
   externalNativeBuild {
     cmake {
       path = file("src/main/cpp/CMakeLists.txt")
       version = "3.22.1"
+      if (nativeGpuArgs.isNotEmpty()) arguments(*nativeGpuArgs.toTypedArray())
     }
   }
 

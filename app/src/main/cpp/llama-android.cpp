@@ -630,24 +630,27 @@ Java_com_perpcorp_edgellm_engine_LlamaContext_nativeCompletion(
         }
 
         const int32_t chunk = std::min(ctx->prefill_chunk, n_prompt - n_processed);
-        llama_batch batch = llama_batch_init(chunk, 0, 1);
-        batch.n_tokens = chunk;
+        auto * batch = llama_batch_ext_init(ctx->ctx);
         for (int32_t i = 0; i < chunk; ++i) {
-            batch.token[i]     = prompt_tokens[(size_t)(n_processed + i)];
-            batch.pos[i]       = n_processed + i;
-            batch.n_seq_id[i]  = 1;
-            batch.seq_id[i][0] = 0;
+            const int32_t idx = llama_batch_ext_add_token(
+                batch, 0, prompt_tokens[(size_t)(n_processed + i)]);
+            if (idx < 0) {
+                llama_batch_ext_free(batch);
+                return env->NewStringUTF("Error: failed to build prefill batch");
+            }
             // Only the final prompt token needs logits; asking for all of them
             // wastes a large logits buffer and measurable memory bandwidth.
-            batch.logits[i]    = (n_processed + i == n_prompt - 1) ? 1 : 0;
+            const llama_pos pos = n_processed + i;
+            llama_batch_ext_set_pos(batch, idx, &pos);
+            llama_batch_ext_set_output_logits(batch, idx, n_processed + i == n_prompt - 1);
         }
 
-        const int rc = llama_decode(ctx->ctx, batch);
-        llama_batch_free(batch);
+        const int rc = llama_process(ctx->ctx, LLAMA_PROCESS_TYPE_DECODE, batch);
+        llama_batch_ext_free(batch);
 
         if (rc != 0) {
             std::ostringstream ss;
-            ss << "Error: llama_decode failed on prompt chunk (" << rc
+            ss << "Error: prefill process failed (" << rc
                << ", tokens=" << chunk << ", n_ctx=" << ctx->n_ctx
                << ", n_batch=" << ctx->n_batch << ")";
             LOGE("%s", ss.str().c_str());
@@ -735,19 +738,21 @@ Java_com_perpcorp_edgellm_engine_LlamaContext_nativeCompletion(
         n_generated++;
 
         // Feed the sampled token back in to advance the KV cache.
-        llama_batch batch = llama_batch_init(1, 0, 1);
-        batch.n_tokens    = 1;
-        batch.token[0]     = id;
-        batch.pos[0]       = n_prompt + n_generated - 1;
-        batch.n_seq_id[0]  = 1;
-        batch.seq_id[0][0] = 0;
-        batch.logits[0]    = 1;
+        auto * batch = llama_batch_ext_init(ctx->ctx);
+        const int32_t bidx = llama_batch_ext_add_token(batch, 0, id);
+        if (bidx >= 0) {
+            const llama_pos pos = n_prompt + n_generated - 1;
+            llama_batch_ext_set_pos(batch, bidx, &pos);
+            llama_batch_ext_set_output_logits(batch, bidx, true);
+        }
 
-        const int rc = llama_decode(ctx->ctx, batch);
-        llama_batch_free(batch);
+        const int rc = (bidx >= 0)
+            ? llama_process(ctx->ctx, LLAMA_PROCESS_TYPE_DECODE, batch)
+            : -1;
+        llama_batch_ext_free(batch);
 
         if (rc != 0) {
-            LOGE("llama_decode failed during generation (%d); returning partial text", rc);
+            LOGE("llama_process failed during generation (%d); returning partial text", rc);
             break;
         }
     }

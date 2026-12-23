@@ -57,7 +57,7 @@ data class HardwareAccelerationSettings(
     val useMmap: Boolean = true,
     val useFlashAttention: Boolean = true,
     val enableSpeculativeDecoding: Boolean = true,
-    val speculativeDraftModelId: String = "smollm-360m-gguf",
+    val speculativeDraftModelId: String = "smollm2-360m-gguf",
     val speculativeLookaheadTokens: Int = 4,
     val enableAttentionSinksStreamingLLM: Boolean = true,
     val streamingLlmWindowTokens: Int = 2048,
