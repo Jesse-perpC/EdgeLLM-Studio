@@ -29,7 +29,7 @@ import com.perpcorp.edgellm.data.local.entity.SemanticMemoryEntity
         SemanticMemoryEntity::class,
         AgentFeedbackLogEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {

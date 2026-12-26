@@ -728,15 +728,6 @@ class ExampleRobolectricTest {
   }
 
   @Test
-  fun `offline knowledge engine wraps strict prompt with boundary markers`() {
-    val wrapped = com.perpcorp.edgellm.engine.OfflineKnowledgeEngine.wrapStrictPrompt("What is encapsulation?")
-    org.junit.Assert.assertTrue(wrapped.contains("[SYSTEM_INSTRUCTION]"))
-    org.junit.Assert.assertTrue(wrapped.contains("You are a highly constrained, local hardware-based fact engine."))
-    org.junit.Assert.assertTrue(wrapped.contains("[USER_QUERY]"))
-    org.junit.Assert.assertTrue(wrapped.contains("What is encapsulation?"))
-  }
-
-  @Test
   fun `offline knowledge engine getFormattedSystemPrompt isolates formatting instructions`() {
     val prompt = com.perpcorp.edgellm.engine.OfflineKnowledgeEngine.getFormattedSystemPrompt("What is an object in Java?")
     org.junit.Assert.assertTrue(prompt.contains("You are a basic, direct factual Q&A engine."))

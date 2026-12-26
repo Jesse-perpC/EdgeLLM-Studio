@@ -3,6 +3,71 @@
 All notable changes to EdgeLLM Studio are documented here. Versions follow
 `MAJOR.MINOR.PATCH`; `versionCode = major * 10000 + minor * 100 + patch`.
 
+## [1.3.0] — 2026-12-26
+
+### Added
+
+- **Device-aware model suggestions** (`ModelSuggestionEngine`, new).
+  The Models tab now shows a "Recommended for this device" card computed
+  live from the phone's measured specs (`DeviceHardwareInfo` total RAM,
+  core count, Vulkan/NPU presence):
+  - Device tier label: 4 GB / 6 GB / 8 GB / 12 GB+ class.
+  - Tier rules: a model is *Recommended* when its required RAM ≤ 55% of
+    total RAM (OS + KV-cache headroom), *Fits with care* up to 80%, and
+    *Too heavy* above that; system-provisioned models (AICore) are
+    flagged "no download needed".
+  - Ranking: within a tier the largest capable model comes first
+    (downloaded models break size ties), so a 4 GB phone gets its best
+    realistic fit — e.g. MiniCPM5 2B-class weights — instead of a toy.
+  - Each suggestion row has a one-tap action: Get (download), Use
+    (activate) or Open (chat).
+  - Suggested models are re-ranked automatically when downloads complete,
+    via `MainViewModel.deviceModelSuggestions`
+    (`combine(models, hardwareInfo)`).
+- **First-class uncensored-model support.**
+  - `ModelSpec.isUncensored` flag, persisted through the JSON import
+    format and the Room schema (`LocalModelEntity.isUncensored`,
+    database version 6 → 7; destructive-migration fallback, so no data
+    is lost — the table is re-seeded).
+  - Engine adapts to the uncensored architecture: for flagged models the
+    app uses a neutral system prompt (unless the user set their own) and
+    skips the strict-factual jail wrap; standard models keep the exact
+    default prompt path, so any model still runs.
+  - UI: "🔓 Uncensored" badge on model cards + a new "Uncensored (n)"
+    filter chip in the Models tab.
+  - Flagged entries: Dolphin 3.0 Llama-3.1-1B abliterated, Huihui
+    Gemma 3n E2B abliterated, Huihui Qwen3.5 0.8B/2B/4B abliterated
+    (new), MiniCPM5 2B "heretic" abliterated (new).
+- **Catalog expanded 27 → 34 entries; the seven new URLs verified live
+  on 2026-12-26** (byte sizes from HF `x-linked-size` headers):
+  - `smollm3-3b-gguf` — ggml-org SmolLM3-3B-GGUF, 1.92 GB Q4_K_M.
+  - `lfm25-12b-instruct-gguf` — LiquidAI LFM2.5-1.2B-Instruct, 731 MB Q4_K_M.
+  - `minicpm5-15b-a25b-gguf` — OpenBMB MiniCPM5-15B-A2.5B MoE flagship
+    (Dec 2026), single-file 9.12 GB Q4_K_M; desktop-class, 16 GB+ RAM.
+  - `huihui-qwen35-08b/2b/4b-uncensored-gguf` — mradermacher Huihui
+    Qwen3.5 abliterated line: 528 MB / 1.27 GB / 2.71 GB Q4_K_M.
+  - `minicpm5-2b-heretic-uncensored-gguf` — Abiray MiniCPM5-2B heretic
+    abliterated, 1.56 GB Q4_K_M.
+
+### Changed
+
+- `LocalInferenceEngine.generateStreamingResponse` now derives
+  `effectiveParams`/`uncensoredMode` once up front and threads them
+  through the prefix-cache key, the AICore system-instruction call and
+  the llama.cpp call, so every backend honors the uncensored adaptation
+  consistently.
+- `app/build.gradle.kts` default `semanticVersion` 1.2.0 → 1.3.0
+  (tagged CI builds still inherit the git tag).
+
+### Verified
+
+- All 7 new catalog URLs: live HTTP 206 + `x-linked-size` byte counts.
+- `ModelSuggestionEngine` covered by pure-JVM unit tests
+  (`ModelSuggestionEngineTest`): tier classification at 4/6/8/12 GB,
+  recommended/care/heavy boundaries, AICore no-download case, and
+  best-fit-first ranking with downloaded-breaks-ties.
+- Full AGP build/lint runs on CI (Codemagic) as in 1.2.0.
+
 ## [1.2.0] — 2026-12-22
 
 ### Added

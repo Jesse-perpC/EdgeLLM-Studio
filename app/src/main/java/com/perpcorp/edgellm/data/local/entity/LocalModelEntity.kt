@@ -23,5 +23,6 @@ data class LocalModelEntity(
     val isActive: Boolean = false,
     val isImported: Boolean = false,
     val sourceFolder: String = "",
+    val isUncensored: Boolean = false,
     val lastModified: Long = System.currentTimeMillis()
 )

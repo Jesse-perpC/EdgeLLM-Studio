@@ -570,6 +570,7 @@ class EdgeLLMRepository(private val database: AppDatabase) {
                 isActive = spec.isActive,
                 isImported = spec.isImported,
                 sourceFolder = spec.sourceFolder,
+                isUncensored = spec.isUncensored,
                 lastModified = System.currentTimeMillis()
             )
         }
@@ -609,7 +610,8 @@ class EdgeLLMRepository(private val database: AppDatabase) {
                 isActive = entity.isActive,
                 isImported = entity.isImported,
                 localFilePath = entity.path,
-                sourceFolder = entity.sourceFolder
+                sourceFolder = entity.sourceFolder,
+                isUncensored = entity.isUncensored
             )
         }
     }

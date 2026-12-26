@@ -30,6 +30,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudDownload
 import androidx.compose.material.icons.filled.CompareArrows
+import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FilterAlt
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.Folder
@@ -69,8 +70,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.perpcorp.edgellm.data.model.DeviceHardwareInfo
 import com.perpcorp.edgellm.data.model.ModelCategory
 import com.perpcorp.edgellm.data.model.ModelFormat
+import com.perpcorp.edgellm.engine.ModelSuggestion
+import com.perpcorp.edgellm.engine.ModelSuggestionEngine
 import com.perpcorp.edgellm.ui.MainViewModel
 import com.perpcorp.edgellm.ui.components.DownloadCustomModelDialog
 import com.perpcorp.edgellm.ui.components.HardwareBenchmarkSheet
@@ -84,6 +88,7 @@ import com.perpcorp.edgellm.ui.components.OnDeviceInferenceTechSpotlight
 import com.perpcorp.edgellm.ui.components.QuantizationCalculatorSheet
 import com.perpcorp.edgellm.ui.components.ModelArenaSheet
 import com.perpcorp.edgellm.ui.components.SiliconGovernorSheet
+import java.util.Locale
 
 @Composable
 fun DeviceAndModelsScreen(
@@ -93,6 +98,7 @@ fun DeviceAndModelsScreen(
 ) {
     val hardware by viewModel.hardwareInfo.collectAsState()
     val models by viewModel.models.collectAsState()
+    val suggestions by viewModel.deviceModelSuggestions.collectAsState()
     val benchmarkState by viewModel.benchmarkState.collectAsState()
     val importProgress by viewModel.importProgress.collectAsState()
 
@@ -100,6 +106,7 @@ fun DeviceAndModelsScreen(
     var activeParamFilter by remember { mutableStateOf<String?>(null) }
     var showOnlyImported by remember { mutableStateOf(false) }
     var showOnlyDownloaded by remember { mutableStateOf(false) }
+    var showOnlyUncensored by remember { mutableStateOf(false) }
     var selectedCategoryFilter by remember { mutableStateOf<ModelCategory?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var showBenchmarkSheet by remember { mutableStateOf(false) }
@@ -132,6 +139,7 @@ fun DeviceAndModelsScreen(
         activeParamFilter,
         showOnlyImported,
         showOnlyDownloaded,
+        showOnlyUncensored,
         selectedCategoryFilter,
         searchQuery
     ) {
@@ -141,6 +149,7 @@ fun DeviceAndModelsScreen(
             val matchesImported = !showOnlyImported || model.isImported
             val matchesDownloaded = !showOnlyDownloaded || model.isDownloaded
             val matchesCategory = selectedCategoryFilter == null || model.category == selectedCategoryFilter
+            val matchesUncensored = !showOnlyUncensored || model.isUncensored
             val matchesSearch = searchQuery.isBlank() ||
                 model.name.contains(searchQuery, ignoreCase = true) ||
                 model.description.contains(searchQuery, ignoreCase = true) ||
@@ -148,7 +157,7 @@ fun DeviceAndModelsScreen(
                 model.parameterCount.contains(searchQuery, ignoreCase = true) ||
                 model.format.name.contains(searchQuery, ignoreCase = true) ||
                 model.format.displayName.contains(searchQuery, ignoreCase = true)
-            matchesFormat && matchesParam && matchesImported && matchesDownloaded && matchesCategory && matchesSearch
+            matchesFormat && matchesParam && matchesImported && matchesDownloaded && matchesCategory && matchesUncensored && matchesSearch
         }
     }
 
@@ -196,6 +205,18 @@ fun DeviceAndModelsScreen(
             HardwareHeaderCard(
                 hardware = hardware,
                 onRefresh = { viewModel.refreshHardware() }
+            )
+        }
+
+        // Device-aware suggestions: the app reads this phone's real specs
+        // (RAM / cores / GPU / NPU) and shows the best-fit models for it
+        item {
+            DeviceFitSuggestionsCard(
+                suggestions = suggestions,
+                hardware = hardware,
+                onDownload = { id -> viewModel.downloadModel(id) },
+                onActivate = { id -> viewModel.setActiveModel(id) },
+                onOpenChat = onNavigateToChat
             )
         }
 
@@ -805,6 +826,7 @@ fun DeviceAndModelsScreen(
             val tfliteCount = models.count { it.format == ModelFormat.TFLITE }
             val onnxCount = models.count { it.format == ModelFormat.ONNX }
             val importedCount = models.count { it.isImported }
+            val uncensoredCount = models.count { it.isUncensored }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 LazyRow(
@@ -997,10 +1019,33 @@ fun DeviceAndModelsScreen(
                             modifier = Modifier.testTag("filter_imported")
                         )
                     }
+                    item {
+                        FilterChip(
+                            selected = showOnlyUncensored,
+                            onClick = {
+                                showOnlyUncensored = !showOnlyUncensored
+                                if (showOnlyUncensored) {
+                                    selectedFormatFilter = null
+                                    showOnlyImported = false
+                                    showOnlyDownloaded = false
+                                }
+                            },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Default.Explore,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = Color(0xFFEF4444)
+                                )
+                            },
+                            label = { Text("Uncensored ($uncensoredCount)", fontSize = 12.sp) },
+                            modifier = Modifier.testTag("filter_uncensored")
+                        )
+                    }
                 }
 
                 // Active filter reset banner if filters are active
-                if (selectedFormatFilter != null || showOnlyImported || showOnlyDownloaded || selectedCategoryFilter != null || searchQuery.isNotBlank()) {
+                if (selectedFormatFilter != null || showOnlyImported || showOnlyDownloaded || showOnlyUncensored || selectedCategoryFilter != null || searchQuery.isNotBlank()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -1016,6 +1061,7 @@ fun DeviceAndModelsScreen(
                                 selectedFormatFilter = null
                                 showOnlyImported = false
                                 showOnlyDownloaded = false
+                                showOnlyUncensored = false
                                 selectedCategoryFilter = null
                                 searchQuery = ""
                             },
@@ -1172,5 +1218,119 @@ fun DeviceAndModelsScreen(
             viewModel = viewModel,
             onDismiss = { showGovernorSheet = false }
         )
+    }
+}
+
+/**
+ * Device-aware "Recommended for this device" card: the app reads this phone's
+ * real specs (RAM via [ModelSuggestionEngine] from the measured hardware info)
+ * and lists its best-fit model picks, each with a one-tap action — download,
+ * activate, or open chat.
+ */
+@Composable
+private fun DeviceFitSuggestionsCard(
+    suggestions: List<ModelSuggestion>,
+    hardware: DeviceHardwareInfo,
+    onDownload: (String) -> Unit,
+    onActivate: (String) -> Unit,
+    onOpenChat: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (suggestions.isEmpty()) return
+    val tier = ModelSuggestionEngine.deviceTier(hardware)
+    val accelerators = listOfNotNull(
+        if (hardware.hasVulkanCompute) "Vulkan" else null,
+        if (hardware.hasNpuSupport) "NPU" else null
+    )
+    val hardwareSummary =
+        "${tier.label} • %.1f GB RAM".format(Locale.US, hardware.totalRamGb) +
+            " • ${hardware.cpuCores} cores" +
+            if (accelerators.isNotEmpty()) " • ${accelerators.joinToString(" • ")}" else ""
+    Card(
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
+        ),
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
+        ),
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("device_suggestions_card")
+    ) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Text(
+                text = "🎯 Recommended for this device",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = hardwareSummary,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+
+            suggestions.forEach { suggestion ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = suggestion.model.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                        Text(
+                            text = suggestion.reason,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(suggestion.tier.color).copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = suggestion.tier.label,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(suggestion.tier.color),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    androidx.compose.material3.TextButton(
+                        onClick = {
+                            when {
+                                !suggestion.model.isDownloaded -> onDownload(suggestion.model.id)
+                                !suggestion.model.isActive -> onActivate(suggestion.model.id)
+                                else -> onOpenChat()
+                            }
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.testTag("suggestion_action_${suggestion.model.id}")
+                    ) {
+                        Text(
+                            text = when {
+                                !suggestion.model.isDownloaded -> "Get"
+                                !suggestion.model.isActive -> "Use"
+                                else -> "Open"
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+            }
+        }
     }
 }

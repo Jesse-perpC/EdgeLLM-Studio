@@ -53,6 +53,12 @@ data class ModelSpec(
     val supportsCoT: Boolean = true,
     val supportsGrammar: Boolean = true,
     val supportsToolCalling: Boolean = true,
+    /**
+     * True for abliterated / refusal-removed weights (Dolphin, huihui, heretic lines).
+     * The engine adapts its prompt architecture for these (neutral system prompt, no
+     * strict-factual jail wrap); standard models keep the default path unchanged.
+     */
+    val isUncensored: Boolean = false,
     val recommendedMinP: Float = 0.05f,
     val benchmarkMmluScore: Float = 68.4f,
     val benchmarkGsm8kScore: Float = 74.2f,

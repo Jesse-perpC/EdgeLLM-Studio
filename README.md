@@ -1,6 +1,6 @@
 # EdgeLLM Studio
 
-**Version 1.2.0** — an Android on-device AI runtime that combines EdgeLLM's
+**Version 1.3.0** — an Android on-device AI runtime that combines EdgeLLM's
 multi-engine inference stack with the [Llamatik](https://github.com/llamatik/Llamatik)
 SDK: llama.cpp, whisper.cpp, stable-diffusion.cpp, vision models, embeddings,
 agents, RAG and a local-network model server.
@@ -9,13 +9,43 @@ Everything runs on the device. Cloud features (Gemini assist, model downloads,
 Stripe checkout, Telegram/SSH bridges) are opt-in and are not part of the
 offline path.
 
+## What is new in 1.3.0
+
+- **Device-aware model suggestions.** The app reads this phone's real specs
+  (total RAM via `HardwareCapabilityDetector`, core count, Vulkan/NPU
+  presence) and shows a "Recommended for this device" card on the Models tab:
+  the device tier (4 GB / 6 GB / 8 GB / 12 GB+ class) and the best-fit model
+  picks for that hardware — the *largest* model that still leaves headroom
+  for the OS and the KV cache, so a 4 GB phone is pointed at MiniCPM5 2B-class
+  weights with 3–4B quants flagged "Fits with care", while an 8 GB phone
+  gets 4B-class recommendations. Each pick has a one-tap action
+  (Download / Use / Open).
+- **First-class uncensored-model support.** `ModelSpec.isUncensored`
+  (persisted through the JSON import format and the Room schema) marks
+  abliterated weights, and the inference engine adapts to that architecture:
+  a neutral system prompt replaces the strict default when the user has not
+  set one, the strict-factual jail wrap is skipped, an "Uncensored" badge
+  shows on the model card, and a new "Uncensored" filter chip narrows the
+  library. Standard models keep the default prompt path byte-for-byte, so
+  the app still runs any model successfully.
+- **Expanded 34-entry catalog, new URLs verified live on 2026-12-26.**
+  MiniCPM family completed: MiniCPM5 15B-A2.5B MoE flagship (single-file
+  9.1 GB Q4_K_M, December 2026 OpenBMB release, desktop-class) and
+  MiniCPM5 2B "heretic" abliterated (the uncensored sibling of the standard
+  2B entry). Best small models: SmolLM3 3B (ggml-org) and Liquid LFM2.5
+  1.2B Instruct. New uncensored Huihui Qwen3.5 0.8B/2B/4B abliterated line
+  (mradermacher GGUF builds). The two pre-existing uncensored entries are now
+  flagged with the new `isUncensored` bit.
+
 ## What is new in 1.2.0
 
-- **27-entry model catalog with every URL verified live** — Qwen3.5
+- **34-entry model catalog with every URL verified live** — Qwen3.5
   (0.8B/2B/4B), Gemma 4 (E2B/E4B), LiquidAI LFM2.5-2.6B, MiniCPM5 (1B/2B),
   Qwen3 0.6B, Qwen2-VL 2B with its vision-projector sidecar, plus two
   abliterated ("uncensored") models and Qwen4 35B-A3B as an import-only
-  entry.
+  entry; 1.3.0 adds MiniCPM5 15B-A2.5B (MoE), MiniCPM5 2B heretic,
+  SmolLM3 3B, LFM2.5 1.2B and the Huihui Qwen3.5 0.8B/2B/4B abliterated
+  line.
 - **Fabricated telemetry removed.** The speculative-decoding engine no
   longer simulates speedups with a dice roll; URL-less catalog entries
   (system/import-only) are reported plainly instead of fetching an empty
@@ -34,17 +64,19 @@ broken catalog URLs that were fixed, and the earlier
 
 `ModelDownloadManager` seeds the catalog from `initialModels` in
 `app/src/main/java/com/perpcorp/edgellm/engine/ModelDownloadManager.kt`.
-Every `downloadUrl` there was checked with a live HTTP request on
-2026-12-22 (Hugging Face Xet-stored files: the real byte count is the
-`x-linked-size` response header of `/resolve/main/<file>`). Highlights:
+Every `downloadUrl` there was checked with a live HTTP request (Hugging
+Face Xet-stored files: the real byte count is the `x-linked-size` response
+header of `/resolve/main/<file>`) — the 1.2.0 set on 2026-12-22 and the
+seven new 1.3.0 entries on 2026-12-26. Highlights:
 
 | Class | Entry | Notes |
 |:--|:--|:--|
-| Sub-1B | Qwen3.5 0.8B, Qwen3 0.6B, MiniCPM5 1B, SmolLM2 360M, Dolphin Llama-3.1-1B | smallest realistic chat models; 0.8B/0.6B run on any modern phone |
-| ~1–2B | Llama 3.2 1B, Gemma 3 1B, BitNet b1.58 2B (ternary), Qwen2.5 1.5B, Gemma 2 2B, MiniCPM5 2B, LFM2.5 2.6B | the main mobile class; LFM2.5 tops the Dec-2026 mobile benchmark |
-| 3–5B | Qwen3.5 4B, Gemma 4 E2B/E4B, Phi-2 2.7B, Phi-3 Mini 3.8B | 8GB+ RAM phones or a GPU-offloaded build |
+| Sub-1B | Qwen3.5 0.8B, Huihui Qwen3.5 0.8B abliterated, Qwen3 0.6B, MiniCPM5 1B, SmolLM2 360M, Dolphin Llama-3.1-1B | smallest realistic chat models; 0.8B/0.6B run on any modern phone |
+| ~1–2B | Llama 3.2 1B, Gemma 3 1B, BitNet b1.58 2B (ternary), Qwen2.5 1.5B, Gemma 2 2B, MiniCPM5 2B, LFM2.5 1.2B + 2.6B | the main mobile class; LFM2.5 tops the Dec-2026 mobile benchmark |
+| 3–5B | SmolLM3 3B, Qwen3.5 4B, Gemma 4 E2B/E4B, Phi-2 2.7B, Phi-3 Mini 3.8B | 8GB+ RAM phones or a GPU-offloaded build; 4B is the phone-CPU ceiling |
+| MoE / desktop class | MiniCPM5 15B-A2.5B (Dec-2026 OpenBMB flagship, single-file 9.1 GB Q4_K_M) | 16GB+ RAM desktops/laptops or GPU offload; agent-capable on-device |
 | Vision | Qwen2-VL 2B + mmproj projector (separate entry) | the vision panel needs **both** files |
-| Uncensored | Dolphin 3.0 Llama-3.1-1B abliterated, Huihui Gemma 3n E2B abliterated | refusal layer removed; use responsibly |
+| Uncensored | Dolphin 3.0 Llama-3.1-1B abliterated, Huihui Gemma 3n E2B abliterated, Huihui Qwen3.5 0.8B/2B/4B abliterated, MiniCPM5 2B "heretic" abliterated | refusal layer removed; the flagged entries run in the engine's uncensored-adaptive mode; use responsibly |
 | Import-only | Qwen4 35B-A3B (MoE, 3-part ~32.9 GB split) | fetch the three parts from `ggml-org/Qwen4-35B-A3B-GGUF`, keep the split names, import the folder; load part 1. 32GB+ RAM / GPU / NPU only |
 | System | Gemini Nano via Android AICore | no download; the app probes AICore and reports honestly when it is absent |
 

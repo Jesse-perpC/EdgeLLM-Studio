@@ -37,7 +37,7 @@ android {
         ?: System.getenv("GITHUB_REF_NAME")
           ?.takeIf { System.getenv("GITHUB_REF_TYPE") == "tag" }
           ?.removePrefix("v")
-        ?: "1.2.0"
+        ?: "1.3.0"
     val semanticCode =
       semanticVersion.split(".").let { parts ->
         val major = parts.getOrNull(0)?.toIntOrNull() ?: 1

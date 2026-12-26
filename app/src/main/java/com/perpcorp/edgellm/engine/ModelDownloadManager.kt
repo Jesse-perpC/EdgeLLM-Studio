@@ -430,6 +430,122 @@ class ModelDownloadManager(
             isActive = false
         ),
         ModelSpec(
+            id = "smollm3-3b-gguf",
+            name = "SmolLM3 3B Instruct",
+            parameterCount = "3.0 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 1_915_305_312L,
+            requiredRamBytes = 2_600L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "Hugging Face's third-generation SmolLM (smolm3 architecture, served from the ggml-org mirror). The strongest 3B-class instruct model per watt; comfortable on 6GB+ phones, tight on 4GB with short context.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/ggml-org/SmolLM3-3B-GGUF/resolve/main/SmolLM3-Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false
+        ),
+        ModelSpec(
+            id = "lfm25-12b-instruct-gguf",
+            name = "Liquid LFM2.5 1.2B Instruct",
+            parameterCount = "1.2 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 730_895_168L,
+            requiredRamBytes = 1_000L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "LiquidAI's edge-optimized 1.2B model from the LFM2.5 family (the same line as the 2.6B entry above), the lightest instruct checkpoint in that line. A fast default for 4GB-class phones; also ships QAD quantization files for power-critical builds.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct-GGUF/resolve/main/LFM2.5-1.2B-Instruct-Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false
+        ),
+        ModelSpec(
+            id = "minicpm5-15b-a25b-gguf",
+            name = "MiniCPM5 15B-A2.5B (MoE, desktop class)",
+            parameterCount = "15B total / 2.5B active (MoE)",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 9_115_883_936L,
+            requiredRamBytes = 10_500L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "OpenBMB's December 2026 MiniCPM5 flagship: sparse MoE (2.5B active) that completes multi-step agent tasks on-device — planning, tool calls, step-by-step execution. Single 9.1 GB Q4_K_M file; for 16GB+ RAM desktops, laptops, or GPU-offloaded builds only, not a phone-download target.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B-GGUF/resolve/main/MiniCPM5-15B-A2.5B-Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false
+        ),
+        ModelSpec(
+            id = "huihui-qwen35-08b-uncensored-gguf",
+            name = "Huihui Qwen3.5 0.8B Abliterated (Uncensored)",
+            parameterCount = "0.8 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 527_503_840L,
+            requiredRamBytes = 720L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "huihui-ai's abliterated Qwen3.5-0.8B (mradermacher GGUF build): the standard refusal fine-tune removed, so it answers without a safety layer. The app auto-switches to uncensored-adaptive mode for this entry (neutral system prompt, no jail-wrap). Use responsibly — it is a research/creative tool.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/mradermacher/Huihui-Qwen3.5-0.8B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-0.8B-abliterated.Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false,
+            isUncensored = true
+        ),
+        ModelSpec(
+            id = "huihui-qwen35-2b-uncensored-gguf",
+            name = "Huihui Qwen3.5 2B Abliterated (Uncensored)",
+            parameterCount = "2.0 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 1_270_809_024L,
+            requiredRamBytes = 1_750L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "huihui-ai's abliterated Qwen3.5-2B (mradermacher GGUF build) — the uncensored sibling of the standard Qwen3.5 2B entry above. Refusal layer removed; the engine runs it in uncensored-adaptive mode automatically. Use responsibly.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/mradermacher/Huihui-Qwen3.5-2B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-2B-abliterated.Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false,
+            isUncensored = true
+        ),
+        ModelSpec(
+            id = "huihui-qwen35-4b-uncensored-gguf",
+            name = "Huihui Qwen3.5 4B Abliterated (Uncensored)",
+            parameterCount = "4.0 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 2_707_514_688L,
+            requiredRamBytes = 3_600L * 1024L * 1024L,
+            contextLength = 8192,
+            description = "huihui-ai's abliterated Qwen3.5-4B (mradermacher GGUF build) — the largest uncensored model that still runs on phone CPUs. Aim at 8GB+ RAM or a Vulkan-offloaded build. Use responsibly.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/mradermacher/Huihui-Qwen3.5-4B-abliterated-GGUF/resolve/main/Huihui-Qwen3.5-4B-abliterated.Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false,
+            isUncensored = true
+        ),
+        ModelSpec(
+            id = "minicpm5-2b-heretic-uncensored-gguf",
+            name = "MiniCPM5 2B Heretic Abliterated (Uncensored)",
+            parameterCount = "2.0 Billion",
+            format = ModelFormat.GGUF,
+            quantization = "Q4_K_M",
+            fileSizeBytes = 1_561_320_352L,
+            requiredRamBytes = 2_150L * 1024L * 1024L,
+            contextLength = 4096,
+            description = "Abiray's abliterated MiniCPM5-2B ('heretic'): the refusal layer removed from OpenBMB's mobile multimodal model — the uncensored sibling of the standard MiniCPM5 2B entry. The engine runs it in uncensored-adaptive mode automatically. Use responsibly.",
+            category = ModelCategory.CHAT_REASONING,
+            downloadUrl = "https://huggingface.co/Abiray/MiniCPM5-2B-heretic-abliterated-GGUF/resolve/main/MiniCPM5-2B-heretic-abliterated-Q4_K_M.gguf",
+            sha256Checksum = "",
+            isDownloaded = false,
+            isActive = false,
+            isUncensored = true
+        ),
+        ModelSpec(
             id = "dolphin3-llama31-1b-uncensored-gguf",
             name = "Dolphin 3.0 Llama-3.1-1B (Uncensored)",
             parameterCount = "1.0 Billion",
@@ -443,7 +559,8 @@ class ModelDownloadManager(
             downloadUrl = "https://huggingface.co/mradermacher/Dolphin3.0-Llama3.1-1B-abliterated-GGUF/resolve/main/Dolphin3.0-Llama3.1-1B-abliterated.Q4_K_M.gguf",
             sha256Checksum = "",
             isDownloaded = false,
-            isActive = false
+            isActive = false,
+            isUncensored = true
         ),
         ModelSpec(
             id = "huihui-gemma3n-e2b-uncensored-gguf",
@@ -459,7 +576,8 @@ class ModelDownloadManager(
             downloadUrl = "https://huggingface.co/matrixportalx/Huihui-gemma-3n-E2B-it-abliterated-Q4_K_M-GGUF/resolve/main/huihui-gemma-3n-e2b-it-abliterated-q4_k_m.gguf",
             sha256Checksum = "",
             isDownloaded = false,
-            isActive = false
+            isActive = false,
+            isUncensored = true
         ),
         ModelSpec(
             id = "qwen4-35b-a3b-gguf",
@@ -1254,6 +1372,7 @@ class ModelDownloadManager(
             put("sha256Checksum", m.sha256Checksum)
             put("localFilePath", m.localFilePath)
             put("sourceFolder", m.sourceFolder)
+            put("isUncensored", m.isUncensored)
         }
     }
 
@@ -1288,7 +1407,8 @@ class ModelDownloadManager(
             isActive = false,
             isImported = true,
             localFilePath = obj.optString("localFilePath", ""),
-            sourceFolder = obj.optString("sourceFolder", "")
+            sourceFolder = obj.optString("sourceFolder", ""),
+            isUncensored = obj.optBoolean("isUncensored", false)
         )
     }
 

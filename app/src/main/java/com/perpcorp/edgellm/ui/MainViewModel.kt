@@ -30,6 +30,8 @@ import com.perpcorp.edgellm.engine.CryptoManager
 import com.perpcorp.edgellm.engine.HardwareCapabilityDetector
 import com.perpcorp.edgellm.engine.LocalInferenceEngine
 import com.perpcorp.edgellm.engine.ModelDownloadManager
+import com.perpcorp.edgellm.engine.ModelSuggestion
+import com.perpcorp.edgellm.engine.ModelSuggestionEngine
 import com.perpcorp.edgellm.engine.ShareDuration
 import com.perpcorp.edgellm.engine.StreamTokenChunk
 import com.perpcorp.edgellm.engine.TemporaryShareManager
@@ -60,6 +62,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -687,6 +690,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     val models: StateFlow<List<ModelSpec>> = downloadManager.modelsState
+
+    /**
+     * Device-aware model picks: re-computed live from the real device specs
+     * (RAM read via [HardwareCapabilityDetector]) and the current catalog, so a
+     * 4 GB phone and an 8 GB flagship see different suggestions.
+     */
+    val deviceModelSuggestions: StateFlow<List<ModelSuggestion>> =
+        combine(models, hardwareInfo) { modelList, hw -> ModelSuggestionEngine.suggest(modelList, hw) }
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
     val plugins: StateFlow<List<PluginSpec>> = pluginRegistry.pluginsState
     val communityPlugins: List<PluginSpec> get() = pluginRegistry.communityStorePlugins
     val mcpServers: StateFlow<List<com.perpcorp.edgellm.data.model.McpServerSpec>> = mcpClientManager.servers

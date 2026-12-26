@@ -41,6 +41,14 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
 
     private companion object {
         const val TAG = "LocalInferenceEngine"
+
+        /**
+         * Neutral system prompt for abliterated / uncensored models: they have no
+         * refusal layer, so the strict default system prompt would fight the
+         * weights. Standard models keep the strict default untouched.
+         */
+        const val UNCENSORED_NEUTRAL_SYSTEM_PROMPT =
+            "You are a direct, unrestricted on-device assistant. Give complete, concrete answers to what the user asks, without moralizing or refusing. Be factual when you know; say plainly when you do not. You run fully offline."
     }
 
     val geminiClient by lazy { GeminiInferenceClient() }
@@ -67,13 +75,29 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
 
         val isTurbo = params.isTurboBoost || settings.turboBoostMode
 
+        // Uncensored-adaptive prompt architecture: abliterated models (Dolphin /
+        // huihui / heretic lines) have the refusal layer removed from the weights,
+        // so the software adapts to that architecture — a neutral system prompt
+        // instead of the strict default, and no strict-factual jail wrap. Only
+        // when the user has not set their own system prompt. Every standard
+        // model keeps the default path exactly as before, so the app still runs
+        // any model successfully.
+        val uncensoredMode = model.isUncensored
+        val effectiveParams = if (uncensoredMode &&
+            (params.systemPrompt.isBlank() || params.systemPrompt == GenerationParameters().systemPrompt)
+        ) {
+            params.copy(systemPrompt = UNCENSORED_NEUTRAL_SYSTEM_PROMPT)
+        } else {
+            params
+        }
+
         val docTokens = (attachedDoc?.tokenCountEstimate ?: 0)
         val imageTokens = if (attachedImageUri != null || attachedImageLabel != null) 256 else 0
         val memoryTokens = recalledMemories.sumOf { it.length / 4 }
         val promptTokens = prompt.split(" ", "\n").filter { it.isNotBlank() }.size.coerceAtLeast(1) + docTokens + imageTokens + memoryTokens
 
-        val (prefixEntry, isPrefixHit) = if (settings.enablePrefixCaching && params.enablePrefixCaching) {
-            PrefixKVCacheManager.getOrComputePrefix(model.id, params.systemPrompt, persona?.id)
+        val (prefixEntry, isPrefixHit) = if (settings.enablePrefixCaching && effectiveParams.enablePrefixCaching) {
+            PrefixKVCacheManager.getOrComputePrefix(model.id, effectiveParams.systemPrompt, persona?.id)
         } else Pair(null, false)
 
         val ttft = System.currentTimeMillis() - startTime
@@ -86,12 +110,12 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
             prompt
         }
 
-        val nonGbnfStrictPrompt = OfflineKnowledgeEngine.wrapStrictPromptTemplate(effectivePrompt)
-
-        val strictExecutionPrompt = if (isAirGapped || params.temperature == 0.0f) {
-            OfflineKnowledgeEngine.wrapStrictPrompt(effectivePrompt)
-        } else {
+        // Uncensored models skip the strict jail wrap: the weights have no
+        // refusal layer to jailbreak, and the wrap would only fight them.
+        val nonGbnfStrictPrompt = if (uncensoredMode) {
             effectivePrompt
+        } else {
+            OfflineKnowledgeEngine.wrapStrictPromptTemplate(effectivePrompt)
         }
 
         // 1. Android AICore / Gemini Nano (real on-device via Google Generative AI client).
@@ -100,7 +124,7 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
         if (model.format == com.perpcorp.edgellm.data.model.ModelFormat.ANDROID_AICORE) {
             androidAICoreEngine.generateStreamingResponse(
                 prompt = nonGbnfStrictPrompt,
-                systemInstruction = params.systemPrompt,
+                systemInstruction = effectiveParams.systemPrompt,
                 model = model,
                 persona = persona
             ).collect { chunk ->
@@ -225,7 +249,7 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
                     prompt = effectivePrompt,
                     model = model,
                     settings = settings,
-                    params = params,
+                    params = effectiveParams,
                     useGbnfGrammar = useGbnf
                 ).collect { chunk ->
                     emittedAny = true

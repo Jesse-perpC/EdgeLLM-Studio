@@ -184,6 +184,23 @@ fun ModelItemCard(
                     )
                 }
 
+                // Uncensored / abliterated weights badge: the engine runs these in
+                // uncensored-adaptive mode (neutral system prompt, no jail wrap).
+                if (model.isUncensored) {
+                    Surface(
+                        shape = RoundedCornerShape(6.dp),
+                        color = Color(0xFFEF4444).copy(alpha = 0.15f)
+                    ) {
+                        Text(
+                            text = "🔓 Uncensored",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFFEF4444),
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                }
+
                 Surface(
                     shape = RoundedCornerShape(6.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant
