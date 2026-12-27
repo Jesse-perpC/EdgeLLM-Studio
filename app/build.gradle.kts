@@ -84,9 +84,33 @@ android {
     }
   }
 
+  // GPU/NPU backends are OFF by default (see src/main/cpp/CMakeLists.txt):
+  // a stock NDK cannot build them. Opt in per build with env vars, e.g.
+  //   EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease
+  // The values are normalized to true/false here so the same booleans that
+  // reach CMake are exactly the ones computed into BuildConfig above — the
+  // flag can never desync between native and Java.
+  // AGP 9.x: CMake arguments/flags are no longer accepted on the
+  // module-level externalNativeBuild block (it now only configures
+  // path/version); they are set per build type and merged into the
+  // variant's native build by AGP.
+  val nativeGpuArgs =
+    listOf(
+      "EDGELLM_GPU_OPENCL" to "EDGELLM_GPU_OPENCL",
+      "EDGELLM_GPU_VULKAN" to "EDGELLM_GPU_VULKAN",
+      "EDGELLM_NPU_HEXAGON" to "EDGELLM_NPU_HEXAGON",
+    ).map { (option, envVar) ->
+      "-D$option=" + (System.getenv(envVar) ?: "false").toBoolean()
+    }
+
   buildTypes {
     debug {
       signingConfig = signingConfigs.getByName("debugConfig")
+      externalNativeBuild {
+        cmake {
+          if (nativeGpuArgs.isNotEmpty()) arguments(*nativeGpuArgs.toTypedArray())
+        }
+      }
     }
     release {
       isDebuggable = false
@@ -104,6 +128,11 @@ android {
         // actually packaged (see the guard below), so debug/lint/test tasks
         // still work without a keystore.
       }
+      externalNativeBuild {
+        cmake {
+          if (nativeGpuArgs.isNotEmpty()) arguments(*nativeGpuArgs.toTypedArray())
+        }
+      }
     }
   }
   compileOptions {
@@ -119,25 +148,10 @@ android {
   // a loud CMake error (see src/main/cpp/CMakeLists.txt), never a silently
   // GGUF-disabled APK. Skipping CMake here also made the CI .so checks pass a
   // build that could not run any GGUF model.
-  // GPU/NPU backends are OFF by default (see src/main/cpp/CMakeLists.txt):
-  // a stock NDK cannot build them. Opt in per build with env vars, e.g.
-  //   EDGELLM_GPU_VULKAN=true ./gradlew assembleRelease
-  // The values are normalized to true/false here so the same booleans that
-  // reach CMake are exactly the ones computed into BuildConfig above — the
-  // flag can never desync between native and Java.
-  val nativeGpuArgs = listOf(
-    "EDGELLM_GPU_OPENCL" to "EDGELLM_GPU_OPENCL",
-    "EDGELLM_GPU_VULKAN" to "EDGELLM_GPU_VULKAN",
-    "EDGELLM_NPU_HEXAGON" to "EDGELLM_NPU_HEXAGON"
-  ).map { (option, envVar) ->
-    "-D$option=" + (System.getenv(envVar) ?: "false").toBoolean()
-  }
-
   externalNativeBuild {
     cmake {
       path = file("src/main/cpp/CMakeLists.txt")
       version = "3.22.1"
-      if (nativeGpuArgs.isNotEmpty()) arguments(*nativeGpuArgs.toTypedArray())
     }
   }
 
