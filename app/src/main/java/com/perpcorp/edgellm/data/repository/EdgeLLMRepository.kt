@@ -268,9 +268,22 @@ class EdgeLLMRepository(private val database: AppDatabase) {
     }
 
     suspend fun getRecalledContextForPrompt(prompt: String): List<String> {
-        val searchResults = searchSemanticMemories(prompt, topK = 3, threshold = 0.45f)
+        // Only inject memories that are actually related to the request. With
+        // true cosine similarity (0 = orthogonal, 1 = identical direction) a
+        // 0.35 threshold keeps unrelated prompts clean. Explicit "what do you
+        // remember" questions bypass the similarity floor so the model can
+        // still answer from the memory bank.
+        val isExplicitMemoryQuery = Regex(
+            "\\b(what do you remember|do you remember|my preferences?|my memor(y|ies)|remember me)\\b",
+            RegexOption.IGNORE_CASE
+        ).containsMatchIn(prompt)
+        val searchResults = if (isExplicitMemoryQuery) {
+            searchSemanticMemories(prompt, topK = 5, threshold = 0.0f)
+        } else {
+            searchSemanticMemories(prompt, topK = 3, threshold = 0.35f)
+        }
         return searchResults.map { result ->
-            val matchPercent = (result.similarityScore * 100).toInt()
+            val matchPercent = (result.similarityScore * 100).toInt().coerceIn(0, 100)
             "[${result.memory.memoryType.displayName}] ${result.memory.content} (Semantic Match: $matchPercent%)"
         }
     }
@@ -308,41 +321,14 @@ class EdgeLLMRepository(private val database: AppDatabase) {
         database.semanticMemoryDao().clearAllMemories()
     }
 
-    suspend fun seedInitialMemoriesIfEmpty() {
-        if (database.semanticMemoryDao().getCount() == 0) {
-            val defaults = listOf(
-                SemanticMemoryRecord(
-                    id = "mem_seed_1",
-                    sessionId = "default_session",
-                    memoryType = MemoryType.USER_PREFERENCE,
-                    subject = "Engineering Style",
-                    content = "User prefers clear, production-grade Jetpack Compose and Kotlin code with concise explanations.",
-                    embeddingVector = VectorEmbeddingEngine.generateEmbedding("User prefers clear, production-grade Jetpack Compose and Kotlin code"),
-                    importanceScore = 0.95f
-                ),
-                SemanticMemoryRecord(
-                    id = "mem_seed_2",
-                    sessionId = "default_session",
-                    memoryType = MemoryType.FACT,
-                    subject = "Hardware Architecture",
-                    content = "System operates on an on-device local runtime with GGUF quantizations (Q4_K_M) and Vulkan/NPU acceleration.",
-                    embeddingVector = VectorEmbeddingEngine.generateEmbedding("System operates on an on-device local runtime with GGUF quantizations"),
-                    importanceScore = 0.88f
-                ),
-                SemanticMemoryRecord(
-                    id = "mem_seed_3",
-                    sessionId = "default_session",
-                    memoryType = MemoryType.FACT,
-                    subject = "Privacy Guarantee",
-                    content = "Conversations and memory embeddings are persisted exclusively in local encrypted Room database with zero cloud egress.",
-                    embeddingVector = VectorEmbeddingEngine.generateEmbedding("Conversations and memory embeddings are persisted exclusively in local Room database"),
-                    importanceScore = 0.92f
-                )
-            )
-            for (mem in defaults) {
-                insertSemanticMemory(mem)
-            }
-        }
+    /**
+     * Removes the synthetic demo memories that older builds seeded into every
+     * install. They were never user-provided, and once recalled they made chat
+     * models repeat canned app-architecture blurbs instead of answering the
+     * actual prompt.
+     */
+    suspend fun purgeLegacySeedMemories() {
+        database.semanticMemoryDao().deleteLegacySeedMemories()
     }
 
     // --- Conversation Sessions ---

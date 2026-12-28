@@ -71,6 +71,9 @@ interface SemanticMemoryDao {
     @Query("DELETE FROM semantic_memories WHERE id = :id")
     suspend fun deleteMemory(id: String)
 
+    @Query("DELETE FROM semantic_memories WHERE id IN ('mem_seed_1', 'mem_seed_2', 'mem_seed_3')")
+    suspend fun deleteLegacySeedMemories()
+
     @Query("DELETE FROM semantic_memories")
     suspend fun clearAllMemories()
 

@@ -103,9 +103,9 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
         val ttft = System.currentTimeMillis() - startTime
 
         val effectivePrompt = if (recalledMemories.isNotEmpty()) {
-            "### Contextual Persistent Memories (Recalled via 128-D Vector Cosine Similarity):\n" +
-                recalledMemories.joinToString("\n") { "• $it" } +
-                "\n\nUser Question:\n$prompt"
+            "Relevant remembered context (use only if it helps answer the request; do not repeat or summarize it):\n" +
+                recalledMemories.joinToString("\n") { "- $it" } +
+                "\n\nUser request:\n$prompt"
         } else {
             prompt
         }
@@ -243,6 +243,8 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
         if (model.format == com.perpcorp.edgellm.data.model.ModelFormat.GGUF) {
             val useGbnf = params.grammarMode == GrammarMode.GBNF_STRICT_FACTUAL
             var emittedAny = false
+            var completed = false
+            var lastChunk: StreamTokenChunk? = null
             var failure: Throwable? = null
             try {
                 llamaCppEngine.streamLlamaCppResponse(
@@ -253,13 +255,18 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
                     useGbnfGrammar = useGbnf
                 ).collect { chunk ->
                     emittedAny = true
-                    if (useGbnf) {
-                        emit(chunk)
+                    val outChunk = if (useGbnf) {
+                        chunk
                     } else {
                         val displayText = sanitizeNonGbnfChunk(chunk.accumulatedText, prompt, effectivePrompt, nonGbnfStrictPrompt)
-                        emit(chunk.copy(accumulatedText = displayText))
+                        chunk.copy(accumulatedText = displayText)
                     }
+                    lastChunk = outChunk
+                    if (outChunk.isComplete) completed = true
+                    emit(outChunk)
                 }
+            } catch (c: kotlinx.coroutines.CancellationException) {
+                throw c
             } catch (t: Throwable) {
                 Log.e(TAG, "GGUF inference failed for ${model.localFilePath}", t)
                 failure = t
@@ -284,6 +291,28 @@ class LocalInferenceEngine(private val context: android.content.Context? = null)
                         tokenCount = 0,
                         tokensPerSecond = 0f,
                         timeToFirstTokenMs = 0L,
+                        isComplete = true,
+                        backendUsed = "GGUF (failed)",
+                        samplerName = "N/A",
+                        grammarModeUsed = GrammarMode.NONE
+                    )
+                )
+            } else if (!completed && failure != null) {
+                // A failure after some tokens were streamed must still finish
+                // the flow, otherwise the chat UI stays stuck in "generating".
+                val partial = lastChunk?.accumulatedText.orEmpty()
+                val reason = failure.message?.takeIf { it.isNotBlank() } ?: "decode failed"
+                emit(
+                    StreamTokenChunk(
+                        token = "",
+                        accumulatedText = if (partial.isBlank()) {
+                            "GGUF inference failed: $reason"
+                        } else {
+                            "$partial\n\n[Generation interrupted: $reason]"
+                        },
+                        tokenCount = lastChunk?.tokenCount ?: 0,
+                        tokensPerSecond = lastChunk?.tokensPerSecond ?: 0f,
+                        timeToFirstTokenMs = lastChunk?.timeToFirstTokenMs ?: 0L,
                         isComplete = true,
                         backendUsed = "GGUF (failed)",
                         samplerName = "N/A",

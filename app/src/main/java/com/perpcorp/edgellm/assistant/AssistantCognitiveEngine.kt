@@ -218,7 +218,7 @@ class AssistantCognitiveEngine(
                 val sim = com.perpcorp.edgellm.data.memory.VectorEmbeddingEngine.computeCosineSimilarity(queryEmbedding, entityVector)
                 entity to sim
             }
-            .filter { it.second >= 0.28f }
+            .filter { it.second >= 0.35f }
             .sortedByDescending { it.second }
             .take(3)
             .map { "[Recalled Memory: ${it.first.subject}]: ${it.first.content}" }

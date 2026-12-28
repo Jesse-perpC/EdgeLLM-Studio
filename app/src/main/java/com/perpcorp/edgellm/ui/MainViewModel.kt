@@ -685,7 +685,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         startTelemetryLoop()
 
         viewModelScope.launch {
-            repository.seedInitialMemoriesIfEmpty()
+            repository.purgeLegacySeedMemories()
         }
     }
 

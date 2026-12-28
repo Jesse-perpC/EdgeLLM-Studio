@@ -86,19 +86,28 @@ object VectorEmbeddingEngine {
     }
 
     /**
-     * Computes the Cosine Similarity between two unit-normalized embedding vectors.
-     * Returns a float value in the range [0.0f, 1.0f].
+     * Computes the true Cosine Similarity between two embedding vectors.
+     *
+     * Returns a value in [0.0f, 1.0f]: 1.0 for identical direction, 0.0 for
+     * orthogonal/opposite vectors. Earlier versions remapped the dot product
+     * with (dot + 1) / 2, which turned even orthogonal vectors into 0.5 and
+     * made every prompt "match" the seeded memories at a 0.45 threshold.
      */
     fun computeCosineSimilarity(v1: List<Float>, v2: List<Float>): Float {
         if (v1.isEmpty() || v2.isEmpty() || v1.size != v2.size) return 0.0f
 
         var dotProduct = 0.0f
+        var norm1 = 0.0f
+        var norm2 = 0.0f
         for (i in v1.indices) {
             dotProduct += v1[i] * v2[i]
+            norm1 += v1[i] * v1[i]
+            norm2 += v2[i] * v2[i]
         }
 
-        // Clamp to 0.0 .. 1.0 range
-        return ((dotProduct + 1.0f) / 2.0f).coerceIn(0.0f, 1.0f)
+        val denominator = sqrt(norm1) * sqrt(norm2)
+        if (denominator < 1e-6f) return 0.0f
+        return (dotProduct / denominator).coerceIn(0.0f, 1.0f)
     }
 
     /**

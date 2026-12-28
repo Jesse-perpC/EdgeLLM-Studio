@@ -409,6 +409,21 @@ class ExampleUnitTest {
   }
 
   @Test
+  fun testCosineSimilarityIsNotShiftedIntoRecallRange() {
+    val engine = com.perpcorp.edgellm.data.memory.VectorEmbeddingEngine
+    val orthogonal = engine.computeCosineSimilarity(listOf(1f, 0f), listOf(0f, 1f))
+    val identical = engine.computeCosineSimilarity(listOf(1f, 0f), listOf(1f, 0f))
+    assertTrue("Orthogonal vectors must have ~0 similarity, got $orthogonal", orthogonal < 0.01f)
+    assertTrue("Identical vectors must have ~1 similarity, got $identical", identical > 0.99f)
+
+    // Regression: an unrelated prompt must not clear the 0.35 recall floor.
+    val query = engine.generateEmbedding("What is the capital of France?")
+    val unrelatedMemory = engine.generateEmbedding("System operates on an on-device local runtime with GGUF quantizations")
+    val sim = engine.computeCosineSimilarity(query, unrelatedMemory)
+    assertTrue("Unrelated prompt must stay below recall threshold, got $sim", sim < 0.35f)
+  }
+
+  @Test
   fun testVectorSerializationRoundTrip() {
     val original = com.perpcorp.edgellm.data.memory.VectorEmbeddingEngine.generateEmbedding("Deterministic offline vector memory test")
     val serialized = com.perpcorp.edgellm.data.memory.VectorEmbeddingEngine.vectorToString(original)

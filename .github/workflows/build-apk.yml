@@ -29,24 +29,21 @@ jobs:
     timeout-minutes: 60
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 1
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
+      # v6 caches Gradle User Home by default (the old `cache-enabled` input
+      # does not exist and only produced an "Unexpected input" warning).
       - name: Set up Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          # Cache the dependency and build outputs so a re-run after a rate
-          # limited download does not re-fetch the whole world (which is what
-          # turned a transient 429 into a hard tag-build failure).
-          cache-enabled: true
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install required Android SDK packages
         shell: bash
@@ -80,47 +77,23 @@ jobs:
 
       - name: Pre-fetch lint/test dependencies (Robolectric)
         shell: bash
+        # Warm the Gradle cache ahead of the main build. Best-effort: the main
+        # build step remains the source of truth and also retries transient
+        # downloads.
+        continue-on-error: true
+        env:
+          GRADLE_MAX_ATTEMPTS: "2"
+          GRADLE_RETRY_DELAY: "20"
         run: |
-          set -uo pipefail
-          # Resolve the debug unit-test runtime classpath (which pulls Robolectric's
-          # nativeruntime-dist-compat and android-all jars) ahead of the main build
-          # step. Shared runner IPs get HTTP 429 from Maven Central on large
-          # artifacts; retry with backoff. This is best-effort: a failure here only
-          # prints a warning and the main step (which also retries and uses the
-          # Gradle cache) remains the source of truth.
-          for attempt in $(seq 1 12); do
-            if ./gradlew --no-daemon :app:dependencies --configuration debugUnitTestRuntimeClasspath > /tmp/robolectric-prefetch.log 2>&1; then
-              echo "Pre-fetched test/lint dependencies."
-              exit 0
-            fi
-            if grep -qiE '429|too many requests|Could not (download|resolve)' /tmp/robolectric-prefetch.log; then
-              echo "Attempt $attempt hit a rate-limited download; retrying in 90s"
-            else
-              echo "Attempt $attempt could not resolve the classpath; retrying in 90s"
-              tail -n 30 /tmp/robolectric-prefetch.log || true
-            fi
-            [[ "$attempt" -eq 12 ]] && { echo "::warning::Pre-fetch could not complete after $attempt attempts; the main build step will retry with its own backoff."; exit 0; }
-            sleep 90
-          done
+          bash .github/scripts/gradle-with-retry.sh \
+            --no-daemon :app:dependencies --configuration debugUnitTestRuntimeClasspath
 
       - name: Run CPU debug build, lint, static analysis, and unit tests
         shell: bash
         run: |
-          set -euo pipefail
-          # Plugin markers (Kotlin Compose, AGP, etc.) are fetched at settings
-          # time. Transient 5xx/429s from Maven Central or the plugin
-          # repositories have failed otherwise-valid builds; retry with backoff.
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if ./gradlew --no-daemon --stacktrace assembleDebug lintDebug ktlintCheck testDebugUnitTest; then
-              exit 0
-            fi
-            if [[ "$attempt" -eq 8 ]]; then
-              echo "::error::Gradle build failed after $attempt attempts"
-              exit 1
-            fi
-            echo "Gradle attempt $attempt failed; retrying in 90s"
-            sleep 90
-          done
+          bash .github/scripts/gradle-with-retry.sh \
+            --no-daemon --stacktrace \
+            assembleDebug lintDebug ktlintCheck testDebugUnitTest
 
       - name: Verify minified release build (debug-signed dry run)
         shell: bash
@@ -128,18 +101,8 @@ jobs:
           # CI-only: exercise R8/minification without publishing the artifact.
           ALLOW_DEBUG_SIGNED_RELEASE: "true"
         run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5; do
-            if ./gradlew --no-daemon --stacktrace assembleRelease; then
-              exit 0
-            fi
-            if [[ "$attempt" -eq 5 ]]; then
-              echo "::error::Release (R8) build failed after $attempt attempts"
-              exit 1
-            fi
-            echo "Release attempt $attempt failed; retrying in 90s"
-            sleep 90
-          done
+          bash .github/scripts/gradle-with-retry.sh \
+            --no-daemon --stacktrace assembleRelease
 
       - name: Verify GGUF and Llamatik native libraries are packaged
         shell: bash
@@ -154,20 +117,23 @@ jobs:
           grep -q 'lib/arm64-v8a/libllama_jni.so' /tmp/debug-apk-contents.txt
           grep -q 'lib/x86_64/libllama_jni.so' /tmp/debug-apk-contents.txt
 
-      - name: Upload lint report
+      - name: Upload failure reports
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
-          name: lint-report-${{ github.run_number }}
+          name: failure-reports-${{ github.run_number }}
           path: |
             app/build/reports/lint-results-debug.html
             app/build/reports/lint-results-debug.txt
             app/build/intermediates/lint_intermediate_text_report/debug/lintReportDebug/lint-results-debug.txt
+            app/build/reports/tests/
+            app/build/test-results/
+            app/build/reports/ktlint/
           if-no-files-found: ignore
           retention-days: 7
 
       - name: Upload debug APK for testing
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EdgeLLM-debug-${{ github.run_number }}
           path: app/build/outputs/apk/debug/*.apk
@@ -196,29 +162,27 @@ jobs:
           if [[ -n "${RELEASE_KEYSTORE_BASE64:-}" && -n "${STORE_PASSWORD:-}" && -n "${KEY_ALIAS:-}" && -n "${KEY_PASSWORD:-}" ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::Release signing secrets are incomplete; skipping the signed release. Configure RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD to publish."
+            echo "::error::Release signing secrets are incomplete; refusing to silently skip a tagged release. Configure RELEASE_KEYSTORE_BASE64, STORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD."
+            exit 1
           fi
 
       - name: Checkout
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           submodules: recursive
           fetch-depth: 1
 
       - name: Set up JDK 21
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
       - name: Set up Gradle
         if: steps.gate.outputs.ready == 'true'
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-enabled: true
+        uses: gradle/actions/setup-gradle@v6
 
       - name: Install required Android SDK packages
         if: steps.gate.outputs.ready == 'true'
@@ -251,20 +215,10 @@ jobs:
         if: steps.gate.outputs.ready == 'true'
         shell: bash
         run: |
-          set -euo pipefail
-          for attempt in 1 2 3 4 5 6 7 8; do
-            if ./gradlew --no-daemon --stacktrace \
-              -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
-              assembleRelease bundleRelease; then
-              exit 0
-            fi
-            if [[ "$attempt" -eq 8 ]]; then
-              echo "::error::Gradle release build failed after $attempt attempts"
-              exit 1
-            fi
-            echo "Gradle attempt $attempt failed; retrying in 90s"
-            sleep 90
-          done
+          bash .github/scripts/gradle-with-retry.sh \
+            --no-daemon --stacktrace \
+            -Dorg.gradle.jvmargs="-Xmx4g -XX:MaxMetaspaceSize=2g" \
+            assembleRelease bundleRelease
 
       - name: Verify release artifacts and calculate checksums
         if: steps.gate.outputs.ready == 'true'
@@ -305,7 +259,7 @@ jobs:
 
       - name: Upload release artifact
         if: steps.gate.outputs.ready == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: EdgeLLM-release-${{ github.ref_name }}
           path: dist/*
@@ -314,7 +268,7 @@ jobs:
 
       - name: Publish GitHub Release
         if: steps.gate.outputs.ready == 'true'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           name: EdgeLLM Studio ${{ github.ref_name }}
           generate_release_notes: true

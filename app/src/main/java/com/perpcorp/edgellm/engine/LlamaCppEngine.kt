@@ -7,8 +7,10 @@ import com.perpcorp.edgellm.data.model.ComputeBackend
 import com.perpcorp.edgellm.data.model.GenerationParameters
 import com.perpcorp.edgellm.data.model.HardwareAccelerationSettings
 import com.perpcorp.edgellm.data.model.ModelSpec
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.File
@@ -346,19 +348,16 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
     }
 
     /**
-     * Map the user's ComputeBackend preference onto an actual layer-offload
-     * count, gated on what the native layer really registered. Asking for 0
-     * layers when no GPU backend was compiled in is the honest answer: the
-     * weights stay on the CPU instead of the UI claiming Vulkan offload that
-     * never happens.
+     * Map the user's ComputeBackend preference onto a layer-offload count.
+     * Asking for 0 layers when no GPU backend was compiled in is the honest
+     * answer: the weights stay on the CPU instead of the UI claiming Vulkan
+     * offload that never happens.
      *
      * There are no product flavors: GPU offload is compiled in only when the
      * native build sets EDGELLM_GPU_VULKAN=ON (needs the Vulkan SDK on the build
-     * host) and BuildConfig.GGML_VULKAN_COMPILED reflects that. A CPU-only build
-     * can never offload, and a Vulkan build on a device with no registered GPU
-     * still falls back to CPU.
+     * host) and BuildConfig.GGML_VULKAN_COMPILED reflects that.
      */
-    private fun resolveGpuLayers(ctx: LlamaContext, settings: HardwareAccelerationSettings): Int {
+    private fun desiredGpuLayers(settings: HardwareAccelerationSettings): Int {
         if (settings.computeBackend == ComputeBackend.CPU_NEON) return 0
         if (!BuildConfig.GGML_VULKAN_COMPILED) {
             Log.w(
@@ -369,16 +368,7 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
             )
             return 0
         }
-        val gpuPresent = runCatching { ctx.availableBackends().any { it.isGpu } }.getOrDefault(false)
-        if (!gpuPresent) {
-            Log.w(
-                TAG,
-                "${settings.computeBackend.shortName} requested and this APK has the Vulkan " +
-                    "backend, but no GPU device registered on this phone; running on CPU."
-            )
-            return 0
-        }
-        Log.i(TAG, "GPU offload active (flavor=${BuildConfig.FLAVOR}): offloading all layers")
+        Log.i(TAG, "GPU offload requested (flavor=${BuildConfig.FLAVOR}): offloading all layers")
         return -1 // offload all layers
     }
 
@@ -408,38 +398,29 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
         val nCtx = model.contextLength.coerceIn(512, 8192)
         val nBatch = settings.chunkedPrefillBatchSize.coerceIn(32, 512)
 
-        // First pass at CPU so we can query backends, then reload with the
-        // right offload. Simpler than threading a static device probe through.
-        var ctx = LlamaContext.create(
+        fun createContext(gpuLayers: Int): LlamaContext? = LlamaContext.create(
             modelPath = modelPath,
             nThreads = settings.threadCount.coerceAtLeast(1),
             nCtx = nCtx,
-            nGpuLayers = 0,
+            nGpuLayers = gpuLayers,
             nBatch = nBatch,
             useMmap = settings.useMmap,
             useFlashAttention = settings.useFlashAttention
-        ) ?: run {
+        )
+
+        // Create the context once with the requested placement. Kicking off a
+        // CPU probe first doubled model-load time on Vulkan builds, and a GPU
+        // failure used to leave the model unusable instead of falling back.
+        val requestedGpuLayers = desiredGpuLayers(settings)
+        var ctx = createContext(requestedGpuLayers)
+        if (ctx == null && requestedGpuLayers != 0) {
+            val gpuError = LlamaContext.lastErrorMessage().ifBlank { "nativeInit returned 0" }
+            Log.w(TAG, "GPU-offloaded context failed ($gpuError); falling back to CPU")
+            ctx = createContext(0)
+        }
+        if (ctx == null) {
             Log.e(TAG, "Failed to create llama context: ${LlamaContext.lastErrorMessage()}")
             return null
-        }
-
-        val gpuLayers = resolveGpuLayers(ctx, settings)
-        if (gpuLayers != 0) {
-            // GPU offload changes buffer placement, so the context has to be
-            // rebuilt. Do it once and keep the GPU-capable context resident.
-            ctx.release()
-            ctx = LlamaContext.create(
-                modelPath = modelPath,
-                nThreads = settings.threadCount.coerceAtLeast(1),
-                nCtx = nCtx,
-                nGpuLayers = gpuLayers,
-                nBatch = nBatch,
-                useMmap = settings.useMmap,
-                useFlashAttention = settings.useFlashAttention
-            ) ?: run {
-                Log.e(TAG, "GPU-offloaded context failed: ${LlamaContext.lastErrorMessage()}")
-                return null
-            }
         }
 
         residentContexts[modelPath] = ctx
@@ -660,7 +641,7 @@ escape-sequence ::= "\\" [btnfr"\\/] | "\\u" [0-9a-fA-F] [0-9a-fA-F] [0-9a-fA-F]
                 }
             }
         }
-    }
+    }.flowOn(Dispatchers.IO)
 
     /**
      * Blocking single-shot generation against the real model.
